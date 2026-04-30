@@ -21,7 +21,8 @@ export default function Produtos() {
     const loadProducts = async () => {
       try {
         const { data } = await apiClient.get('/products/distribuidora/')
-        setProducts(data)
+        const onlyActiveProducts = (Array.isArray(data) ? data : []).filter((product) => product.is_active !== false)
+        setProducts(onlyActiveProducts)
       } catch {
         setLoadError(true)
       } finally {

@@ -163,24 +163,26 @@ export default function Encomendas() {
                   <td className="px-3 py-3 text-brand-light/90">{formatEuro(order.total_amount)}</td>
                   {isAdmin ? (
                     <td className="px-3 py-3">
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          className="brand-pill border border-emerald-400/60 px-3 py-1 text-xs uppercase tracking-luxury text-emerald-200 disabled:opacity-40"
-                          disabled={order.status !== 'pendente'}
-                          onClick={() => handleConfirm(order.order_code)}
-                        >
-                          Confirmar
-                        </button>
-                        <button
-                          type="button"
-                          className="brand-pill border border-red-400/60 px-3 py-1 text-xs uppercase tracking-luxury text-red-200 disabled:opacity-40"
-                          disabled={order.status !== 'pendente'}
-                          onClick={() => handleCancel(order.order_code)}
-                        >
-                          Cancelar
-                        </button>
-                      </div>
+                      {order.status === 'pendente' ? (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            className="brand-pill border border-emerald-400/60 px-3 py-1 text-xs uppercase tracking-luxury text-emerald-200"
+                            onClick={() => handleConfirm(order.order_code)}
+                          >
+                            Confirmar
+                          </button>
+                          <button
+                            type="button"
+                            className="brand-pill border border-red-400/60 px-3 py-1 text-xs uppercase tracking-luxury text-red-200"
+                            onClick={() => handleCancel(order.order_code)}
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-brand-light/60">Sem ações</span>
+                      )}
                     </td>
                   ) : null}
                 </tr>

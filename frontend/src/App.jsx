@@ -5,6 +5,7 @@ import { apiClient } from './lib/api'
 import logoUrl from './assets/logo-devotion.webp'
 import AdminConfiguracoes from './pages/AdminConfiguracoes'
 import AdminDashboard from './pages/AdminDashboard'
+import AdminProdutos from './pages/AdminProdutos'
 import AdminUtilizadores from './pages/AdminUtilizadores'
 import Catalogo from './pages/Catalogo'
 import Dashboard from './pages/Dashboard'
@@ -95,6 +96,7 @@ function AppContent() {
 
   const adminLinks = [
     { to: '/dashboard', label: 'Início' },
+    { to: '/admin/produtos', label: 'Produtos' },
     { to: '/encomendas', label: 'Encomendas' },
     { to: '/rede', label: 'Gestão de Rede' },
     { to: '/admin/utilizadores', label: 'Utilizadores' },
@@ -215,6 +217,14 @@ function AppContent() {
           element={
             <ProtectedRoute allowedRoles={['admin', 'distribuidora']}>
               <Rede />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/produtos"
+          element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <AdminProdutos />
             </ProtectedRoute>
           }
         />

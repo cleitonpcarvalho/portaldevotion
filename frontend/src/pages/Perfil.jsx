@@ -42,7 +42,8 @@ export default function Perfil() {
     if (!profile?.referral_code) {
       return ''
     }
-    return `http://localhost:5182/registar?ref=${profile.referral_code}`
+    const origin = typeof window !== 'undefined' ? window.location.origin : ''
+    return `${origin}/registar?ref=${profile.referral_code}`
   }, [profile])
 
   const handleSave = async (event) => {

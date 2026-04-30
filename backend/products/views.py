@@ -33,6 +33,11 @@ class ProductDistribuidoraListView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsDistribuidoraOrAdmin]
 
     def get(self, request):
+        if request.user.profile.role == "admin":
+            products = Product.objects.all().order_by("name")
+            serializer = ProductAdminSerializer(products, many=True, context={"request": request})
+            return Response(serializer.data, status=status.HTTP_200_OK)
+
         products = Product.objects.filter(is_active=True).order_by("name")
         serializer = ProductDistribuidoraSerializer(products, many=True, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)

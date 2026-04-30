@@ -21,6 +21,7 @@ export default function Dashboard() {
   const user = useSessionStore((state) => state.user)
   const profile = useSessionStore((state) => state.profile)
   const setProfile = useSessionStore((state) => state.setProfile)
+  const [networkStats, setNetworkStats] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -31,8 +32,12 @@ export default function Dashboard() {
     const fetchProfile = async () => {
       setLoadError(false)
       try {
-        const { data } = await apiClient.get('/auth/me/')
-        setProfile(data)
+        const [meResponse, statsResponse] = await Promise.all([
+          apiClient.get('/auth/me/'),
+          apiClient.get('/network/my-stats/'),
+        ])
+        setProfile(meResponse.data)
+        setNetworkStats(statsResponse.data)
       } catch {
         setLoadError(true)
       } finally {
@@ -48,7 +53,8 @@ export default function Dashboard() {
     if (!code) {
       return ''
     }
-    return `http://localhost:5182/registar?ref=${code}`
+    const origin = typeof window !== 'undefined' ? window.location.origin : ''
+    return `${origin}/registar?ref=${code}`
   }, [profile])
 
   const handleCopyLink = async () => {
@@ -134,17 +140,24 @@ export default function Dashboard() {
           <h2 className="mb-4 text-2xl uppercase tracking-luxe text-brand-gold">Indicadores Mensais</h2>
           <div className="space-y-2 text-sm">
             <p>
-              <span className="text-brand-light/70">Volume pessoal:</span> {formatEuro(profile?.personal_volume_this_month)}
+              <span className="text-brand-light/70">Volume pessoal:</span>{' '}
+              {formatEuro(networkStats?.personal_volume ?? profile?.personal_volume_this_month)}
             </p>
             <p>
-              <span className="text-brand-light/70">Volume de grupo:</span> {formatEuro(profile?.group_volume_this_month)}
+              <span className="text-brand-light/70">Volume de grupo:</span>{' '}
+              {formatEuro(networkStats?.group_volume ?? profile?.group_volume_this_month)}
             </p>
             <p>
-              <span className="text-brand-light/70">Diretos qualificados:</span> {profile?.qualified_directs_this_month}
+              <span className="text-brand-light/70">Diretos qualificados:</span>{' '}
+              {networkStats?.qualified_directs ?? profile?.qualified_directs_this_month}
             </p>
             <p>
               <span className="text-brand-light/70">Estado de atividade:</span>{' '}
-              {profile?.is_active_this_month ? 'Ativa este mês' : 'Inativa este mês'}
+              {(networkStats?.is_active_this_month ?? profile?.is_active_this_month) ? 'Ativa este mês' : 'Inativa este mês'}
+            </p>
+            <p>
+              <span className="text-brand-light/70">Comissões este mês:</span>{' '}
+              {formatEuro(networkStats?.total_commissions_this_month)}
             </p>
           </div>
         </article>
