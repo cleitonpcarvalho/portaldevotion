@@ -1,0 +1,104 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-bg: oklch(0.05 0 0);
+  --color-gold: oklch(0.71 0.085 80);
+  --color-surface: oklch(0.945 0.012 78);
+  --font-heading: "Cormorant Garamond", serif;
+  --font-body: Inter, sans-serif;
+  --body-text: color-mix(in oklch, var(--color-surface) 82%, black 18%);
+  --transition-brand: 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font-body);
+  color: var(--color-surface);
+  background-color: var(--color-bg);
+  background:
+    radial-gradient(circle at 10% 15%, color-mix(in oklch, var(--color-gold) 35%, transparent), transparent 35%),
+    radial-gradient(circle at 85% 25%, color-mix(in oklch, var(--color-gold) 20%, transparent), transparent 40%),
+    linear-gradient(135deg, var(--color-bg), color-mix(in oklch, var(--color-bg) 90%, var(--color-gold) 10%));
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading);
+  letter-spacing: 2.2px;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.brand-card {
+  border-radius: 0;
+  border: 1px solid color-mix(in oklch, var(--color-surface) 40%, transparent);
+  background: color-mix(in oklch, var(--color-bg) 86%, white 14%);
+  transition: transform var(--transition-brand), border-color var(--transition-brand), background var(--transition-brand);
+}
+
+.brand-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in oklch, var(--color-gold) 62%, transparent);
+  background: color-mix(in oklch, var(--color-bg) 76%, white 24%);
+}
+
+.brand-pill {
+  border-radius: 9999px;
+  transition: all 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.loading-devotion {
+  min-height: calc(100vh - 88px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-heading);
+  color: var(--color-gold);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.loading-devotion::before {
+  content: "";
+  width: 220px;
+  height: 64px;
+  background-image: url("/src/assets/logo-devotion.webp");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+
+.error-devotion {
+  margin-bottom: 1.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in oklch, red 55%, transparent);
+  background: color-mix(in oklch, red 18%, transparent);
+  color: color-mix(in oklch, var(--color-surface) 85%, red 15%);
+  font-size: 0.875rem;
+}
+
+.empty-devotion {
+  padding: 1rem;
+  border: 1px dashed color-mix(in oklch, var(--color-surface) 35%, transparent);
+  color: color-mix(in oklch, var(--color-surface) 78%, transparent);
+  font-size: 0.875rem;
+}

@@ -1,0 +1,27 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    container_name: portaldevotion-backend
+    env_file:
+      - ./.env
+    volumes:
+      - ./backend:/app
+    ports:
+      - "8002:8002"
+    command: sh -c "python manage.py runserver_nodb 0.0.0.0:8002"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: portaldevotion-frontend
+    env_file:
+      - ./.env
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    ports:
+      - "5182:5182"
+    command: sh -c "npm install && npm run dev"
