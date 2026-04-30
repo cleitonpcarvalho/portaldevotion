@@ -81,7 +81,7 @@ h6 {
   content: "";
   width: 220px;
   height: 64px;
-  background-image: url("/src/assets/logo-devotion.webp");
+  background-image: url("./assets/logo-devotion.webp");
   background-repeat: no-repeat;
   background-position: center;
   background-size: contain;

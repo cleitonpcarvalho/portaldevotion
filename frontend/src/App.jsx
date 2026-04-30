@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import { apiClient } from './lib/api'
+import logoUrl from './assets/logo-devotion.webp'
 import AdminConfiguracoes from './pages/AdminConfiguracoes'
 import AdminDashboard from './pages/AdminDashboard'
 import AdminUtilizadores from './pages/AdminUtilizadores'
@@ -128,7 +129,7 @@ function AppContent() {
       <header className="border-b border-brand-light/20 bg-black/30">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-6 py-4">
           <Link to={isAuthenticated ? '/dashboard' : '/catalogo'}>
-            <img src="/src/assets/logo-devotion.webp" alt="Portal Devotion" style={{ height: '48px', objectFit: 'contain' }} />
+            <img src={logoUrl} alt="Portal Devotion" style={{ height: '48px', objectFit: 'contain' }} />
           </Link>
 
           <button

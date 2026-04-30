@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import logoUrl from '../assets/logo-devotion.webp'
 import { apiClient } from '../lib/api'
 import { useSessionStore } from '../stores/useSessionStore'
 
@@ -50,7 +51,7 @@ export default function Login() {
     <main className="mx-auto flex min-h-screen w-full max-w-md items-center px-6 py-12">
       <div className="w-full">
         <div className="mb-6 flex justify-center">
-          <img src="/src/assets/logo-devotion.webp" alt="Portal Devotion" style={{ height: '64px', objectFit: 'contain' }} />
+          <img src={logoUrl} alt="Portal Devotion" style={{ height: '64px', objectFit: 'contain' }} />
         </div>
 
         <section className="brand-card w-full p-8">
