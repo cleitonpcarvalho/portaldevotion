@@ -1,7 +1,12 @@
 import axios from 'axios'
 import { useSessionStore } from '../stores/useSessionStore'
 
-const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8002/api'
+const rawBaseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8002'
+const sanitizedBaseURL = rawBaseURL.replace(/\/+$/, '')
+const baseURL =
+  sanitizedBaseURL.endsWith('/api') || sanitizedBaseURL.includes('/api/')
+    ? sanitizedBaseURL
+    : `${sanitizedBaseURL}/api`
 
 const refreshClient = axios.create({
   baseURL,
