@@ -1,7 +1,12 @@
 from decimal import Decimal, InvalidOperation
 
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db.models import Sum
 from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -13,6 +18,8 @@ from commissions.models import CommissionEntry
 from orders.models import Order
 
 from .models import CommissionRule, Rank, SystemConfig
+
+User = get_user_model()
 
 
 def _first_day_of_current_month():
@@ -68,6 +75,21 @@ def _progress_percentage(current_value, target_value) -> float:
     return float(min(progress, Decimal("100")))
 
 
+def _parse_bool(value):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if value is None:
+        return None
+    normalized = str(value).strip().lower()
+    if normalized in {"1", "true", "yes", "on", "sim"}:
+        return True
+    if normalized in {"0", "false", "no", "off", "nao", "não"}:
+        return False
+    return None
+
+
 class MyTreeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -96,6 +118,7 @@ class MyTreeView(APIView):
 class MyStatsView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @method_decorator(never_cache)
     def get(self, request):
         profile = (
             UserProfile.objects.select_related("rank")
@@ -165,7 +188,11 @@ class MyStatsView(APIView):
                 ),
             },
         }
-        return Response(response_payload, status=status.HTTP_200_OK)
+        response = Response(response_payload, status=status.HTTP_200_OK)
+        response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response["Pragma"] = "no-cache"
+        response["Expires"] = "0"
+        return response
 
 
 class MyCommissionsView(APIView):
@@ -222,6 +249,7 @@ class AdminUsersListView(APIView):
                 "sponsor": profile.sponsor.user.username if profile.sponsor else None,
                 "referral_code": profile.referral_code,
                 "is_active_this_month": profile.is_active_this_month,
+                "account_is_active": profile.user.is_active,
                 "personal_volume": profile.personal_volume_this_month,
                 "group_volume": profile.group_volume_this_month,
                 "avatar_url": get_avatar_url(profile, request=request),
@@ -264,6 +292,7 @@ class AdminUserDetailView(APIView):
             else None,
             "referral_code": profile.referral_code,
             "is_active_this_month": profile.is_active_this_month,
+            "account_is_active": profile.user.is_active,
             "personal_volume_this_month": profile.personal_volume_this_month,
             "group_volume_this_month": profile.group_volume_this_month,
             "total_points": profile.total_points,
@@ -284,12 +313,20 @@ class AdminUserDetailView(APIView):
         role = request.data.get("role")
         rank_id = request.data.get("rank")
         is_active_this_month = request.data.get("is_active_this_month")
+        account_is_active = request.data.get("account_is_active")
         personal_volume_this_month = request.data.get("personal_volume_this_month")
+        email = request.data.get("email")
+        phone = request.data.get("phone")
+        country = request.data.get("country")
+
+        profile_update_fields = []
+        user_update_fields = []
 
         if role is not None:
             if role not in allowed_roles:
                 return Response({"detail": "Role inválida."}, status=status.HTTP_400_BAD_REQUEST)
             profile.role = role
+            profile_update_fields.append("role")
 
         if rank_id is not None:
             if rank_id in ("", None):
@@ -299,18 +336,64 @@ class AdminUserDetailView(APIView):
                 if not rank:
                     return Response({"detail": "Rank inválido."}, status=status.HTTP_400_BAD_REQUEST)
                 profile.rank = rank
+            profile_update_fields.append("rank")
 
         if is_active_this_month is not None:
-            profile.is_active_this_month = bool(is_active_this_month)
+            parsed = _parse_bool(is_active_this_month)
+            if parsed is None:
+                return Response({"detail": "Estado de atividade inválido."}, status=status.HTTP_400_BAD_REQUEST)
+            profile.is_active_this_month = parsed
+            profile_update_fields.append("is_active_this_month")
+
+        if account_is_active is not None:
+            parsed = _parse_bool(account_is_active)
+            if parsed is None:
+                return Response({"detail": "Estado da conta inválido."}, status=status.HTTP_400_BAD_REQUEST)
+            profile.user.is_active = parsed
+            user_update_fields.append("is_active")
 
         if personal_volume_this_month is not None:
             try:
                 profile.personal_volume_this_month = Decimal(str(personal_volume_this_month))
+                profile_update_fields.append("personal_volume_this_month")
             except (InvalidOperation, TypeError):
                 return Response({"detail": "Valor de volume pessoal inválido."}, status=status.HTTP_400_BAD_REQUEST)
 
-        profile.save()
+        if email is not None:
+            normalized_email = str(email).strip()
+            try:
+                validate_email(normalized_email)
+            except ValidationError:
+                return Response({"detail": "Email inválido."}, status=status.HTTP_400_BAD_REQUEST)
+
+            if User.objects.exclude(pk=profile.user_id).filter(email=normalized_email).exists():
+                return Response({"detail": "Email já está em uso."}, status=status.HTTP_400_BAD_REQUEST)
+            profile.user.email = normalized_email
+            user_update_fields.append("email")
+
+        if phone is not None:
+            profile.phone = str(phone).strip()
+            profile_update_fields.append("phone")
+
+        if country is not None:
+            profile.country = str(country).strip()
+            profile_update_fields.append("country")
+
+        if user_update_fields:
+            profile.user.save(update_fields=list(dict.fromkeys(user_update_fields)))
+        if profile_update_fields:
+            profile.save(update_fields=list(dict.fromkeys(profile_update_fields)))
+
         return self.get(request, user_profile_id)
+
+    def delete(self, request, user_profile_id):
+        profile = self.get_object(user_profile_id)
+        if not profile:
+            return Response({"detail": "Utilizador não encontrado."}, status=status.HTTP_404_NOT_FOUND)
+
+        profile.user.is_active = False
+        profile.user.save(update_fields=["is_active"])
+        return Response({"message": "Utilizadora desactivada com sucesso"}, status=status.HTTP_200_OK)
 
 
 class AdminDashboardView(APIView):

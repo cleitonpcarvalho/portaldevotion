@@ -1,4 +1,6 @@
 from decimal import Decimal, InvalidOperation
+import logging
+import traceback
 
 from django.db import transaction
 from django.utils import timezone
@@ -14,6 +16,8 @@ from products.models import Product
 
 from .models import Order, OrderItem
 from .serializers import OrderCreateSerializer, OrderDetailSerializer, OrderSummarySerializer
+
+logger = logging.getLogger(__name__)
 
 
 def _get_payment_iban():
@@ -57,12 +61,27 @@ class OrderListCreateView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsDistribuidoraOrAdmin]
 
     def get(self, request):
-        queryset = Order.objects.select_related("distribuidora__user").order_by("-created_at")
-        if request.user.profile.role != "admin":
-            queryset = queryset.filter(distribuidora=request.user.profile)
+        try:
+            queryset = (
+                Order.objects.select_related("distribuidora", "distribuidora__user", "distribuidora__rank")
+                .prefetch_related("items", "items__product")
+                .order_by("-created_at")
+            )
+            if request.user.profile.role != "admin":
+                queryset = queryset.filter(distribuidora=request.user.profile)
 
-        serializer = OrderSummarySerializer(queryset, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+            serializer = OrderSummarySerializer(queryset, many=True)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        except Exception as exc:
+            logger.error("Order list error: %s", str(exc))
+            logger.error(traceback.format_exc())
+            return Response(
+                {
+                    "detail": "Não foi possível carregar encomendas.",
+                    "error": str(exc),
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
     @transaction.atomic
     def post(self, request):
@@ -190,7 +209,7 @@ class OrderConfirmView(APIView):
         max_network_depth = _get_int_system_config("max_network_depth", 5)
 
         distribuidora.personal_volume_this_month = (
-            distribuidora.personal_volume_this_month + order.total_amount
+            distribuidora.personal_volume_this_month + order.total_points
         ).quantize(Decimal("0.01"))
         distribuidora.total_points = (distribuidora.total_points + order.total_points).quantize(Decimal("0.01"))
         if distribuidora.personal_volume_this_month >= min_activation_value:
@@ -217,7 +236,7 @@ class OrderConfirmView(APIView):
         ancestors = distribuidora.get_ancestors(max_depth=max_network_depth)
         for ancestor in ancestors:
             ancestor.group_volume_this_month = (
-                ancestor.group_volume_this_month + order.total_amount
+                ancestor.group_volume_this_month + order.total_points
             ).quantize(Decimal("0.01"))
             ancestor_update_fields = ["group_volume_this_month"]
 

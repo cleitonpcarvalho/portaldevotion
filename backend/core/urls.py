@@ -5,6 +5,7 @@ from django.http import JsonResponse
 from django.urls import include, path, re_path
 from django.views.static import serve
 
+from accounts.views import AdminUserCreateView
 from . import admin_config
 
 
@@ -20,6 +21,7 @@ urlpatterns = [
     path("api/orders/", include("orders.urls")),
     path("api/network/", include("network.urls")),
     path("api/admin/commissions/", include("commissions.admin_urls")),
+    path("api/admin/users/create/", AdminUserCreateView.as_view(), name="admin-users-create"),
     path("api/admin/", include("network.admin_urls")),
 ]
 

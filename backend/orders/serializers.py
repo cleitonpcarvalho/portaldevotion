@@ -4,8 +4,8 @@ from .models import Order, OrderItem
 
 
 class OrderItemDetailSerializer(serializers.ModelSerializer):
-    product_id = serializers.IntegerField(source="product.id", read_only=True)
-    product_name = serializers.CharField(source="product.name", read_only=True)
+    product_id = serializers.SerializerMethodField()
+    product_name = serializers.SerializerMethodField()
 
     class Meta:
         model = OrderItem
@@ -18,6 +18,18 @@ class OrderItemDetailSerializer(serializers.ModelSerializer):
             "unit_points",
             "subtotal",
         )
+
+    def get_product_id(self, obj: OrderItem):
+        return getattr(obj, "product_id", None)
+
+    def get_product_name(self, obj: OrderItem):
+        try:
+            product = getattr(obj, "product", None)
+        except Exception:
+            product = None
+        if not product:
+            return "Produto removido"
+        return getattr(product, "name", "Produto removido")
 
 
 class OrderSummarySerializer(serializers.ModelSerializer):
@@ -36,11 +48,27 @@ class OrderSummarySerializer(serializers.ModelSerializer):
         )
 
     def get_distribuidora(self, obj: Order):
-        profile = obj.distribuidora
+        try:
+            profile = getattr(obj, "distribuidora", None)
+        except Exception:
+            profile = None
+        if not profile:
+            return {
+                "id": None,
+                "username": "Distribuidora removida",
+                "referral_code": None,
+            }
+
+        user = getattr(profile, "user", None)
+        username = (
+            getattr(user, "username", None)
+            or getattr(profile, "referral_code", None)
+            or f"Distribuidora {getattr(profile, 'id', '-')}"
+        )
         return {
-            "id": profile.id,
-            "username": profile.user.username,
-            "referral_code": profile.referral_code,
+            "id": getattr(profile, "id", None),
+            "username": username,
+            "referral_code": getattr(profile, "referral_code", None),
         }
 
 
