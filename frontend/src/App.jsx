@@ -137,6 +137,7 @@ function AppContent() {
     () => [
       { to: '/dashboard', label: 'Início', icon: Home },
       { to: '/admin/produtos', label: 'Produtos Admin', icon: Package },
+      { to: '/admin/produtos', label: 'Gestão de Produtos', icon: Package },
       { to: '/encomendas', label: 'Encomendas', icon: ShoppingBag },
       { to: '/rede', label: 'Gestão de Rede', icon: Network },
       { to: '/admin/utilizadores', label: 'Utilizadores', icon: Users },
