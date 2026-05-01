@@ -44,10 +44,12 @@ export default function Encomendas() {
   const [orders, setOrders] = useState([])
   const [detailsMap, setDetailsMap] = useState({})
   const [expandedCode, setExpandedCode] = useState('')
+  const [orderToConfirm, setOrderToConfirm] = useState(null)
   const [confirmationSummary, setConfirmationSummary] = useState(null)
 
   const [loading, setLoading] = useState(true)
   const [loadingDetailCode, setLoadingDetailCode] = useState('')
+  const [confirmingOrderCode, setConfirmingOrderCode] = useState('')
   const [loadError, setLoadError] = useState(false)
   const [actionError, setActionError] = useState('')
 
@@ -105,9 +107,28 @@ export default function Encomendas() {
     }
   }
 
-  const handleConfirm = async (orderCode) => {
+  const handleOpenConfirmModal = (order) => {
+    setActionError('')
+    setOrderToConfirm(order)
+  }
+
+  const handleCloseConfirmModal = () => {
+    if (confirmingOrderCode) {
+      return
+    }
+    setOrderToConfirm(null)
+  }
+
+  const handleConfirm = async () => {
+    if (!orderToConfirm?.order_code) {
+      return
+    }
+
+    const orderCode = orderToConfirm.order_code
+    setConfirmingOrderCode(orderCode)
     try {
       const { data } = await apiClient.post(`/orders/${orderCode}/confirm/`)
+      setOrderToConfirm(null)
 
       const summary = data?.financial_summary || {}
       setConfirmationSummary({
@@ -120,6 +141,8 @@ export default function Encomendas() {
     } catch (requestError) {
       const detail = requestError.response?.data?.detail || 'Não foi possível confirmar a encomenda.'
       setActionError(detail)
+    } finally {
+      setConfirmingOrderCode('')
     }
   }
 
@@ -195,7 +218,7 @@ export default function Encomendas() {
                         <td>
                           {order.status === 'pendente' ? (
                             <div className="flex flex-wrap gap-2">
-                              <button type="button" className="btn btn-secondary" onClick={() => handleConfirm(order.order_code)}>
+                              <button type="button" className="btn btn-secondary" onClick={() => handleOpenConfirmModal(order)}>
                                 Confirmar
                               </button>
                               <button type="button" className="btn btn-danger" onClick={() => handleCancel(order.order_code)}>
@@ -332,6 +355,36 @@ export default function Encomendas() {
             <button type="button" className="btn btn-secondary mt-5" onClick={closeConfirmationSummary}>
               Fechar
             </button>
+          </div>
+        </div>
+      ) : null}
+
+      {orderToConfirm ? (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 px-4">
+          <div className="brand-card w-full max-w-2xl">
+            <h2 className="page-title !mb-2 !text-[34px]">Confirmar Encomenda</h2>
+            <p className="text-sm text-brand-light/85">
+              Tem a certeza que quer confirmar esta encomenda?
+            </p>
+
+            <div className="mt-4 rounded-sm border border-[color:var(--color-border-gold-soft)] bg-black/20 p-4">
+              <p className="brand-label">Código</p>
+              <p className="text-brand-gold">{orderToConfirm.order_code}</p>
+              <p className="brand-label mt-3">Total</p>
+              <p>{formatEuro(orderToConfirm.total_amount)}</p>
+              <p className="mt-3 text-xs text-brand-light/75">
+                Esta ação irá confirmar a encomenda, atualizar volumes e distribuir comissões elegíveis.
+              </p>
+            </div>
+
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button type="button" className="btn btn-secondary" onClick={handleCloseConfirmModal} disabled={Boolean(confirmingOrderCode)}>
+                Cancelar
+              </button>
+              <button type="button" className="btn btn-primary" onClick={handleConfirm} disabled={Boolean(confirmingOrderCode)}>
+                {confirmingOrderCode ? 'A confirmar...' : 'Confirmar Encomenda'}
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
