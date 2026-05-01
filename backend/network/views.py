@@ -188,11 +188,7 @@ class MyStatsView(APIView):
                 ),
             },
         }
-        response = Response(response_payload, status=status.HTTP_200_OK)
-        response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-        response["Pragma"] = "no-cache"
-        response["Expires"] = "0"
-        return response
+        return Response(response_payload, status=status.HTTP_200_OK)
 
 
 class MyCommissionsView(APIView):

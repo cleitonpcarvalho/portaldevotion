@@ -4,6 +4,7 @@ from pathlib import Path
 import socket
 from urllib.parse import unquote
 
+from corsheaders.defaults import default_headers
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -186,6 +187,11 @@ SIMPLE_JWT = {
 CORS_ALLOWED_ORIGINS = [
     origin.strip()
     for origin in os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5182").split(",")
+]
+CORS_ALLOW_HEADERS = list(default_headers) + [
+    "cache-control",
+    "pragma",
+    "expires",
 ]
 CORS_ALLOW_ALL_ORIGINS = os.getenv("CORS_ALLOW_ALL_ORIGINS", "False") == "True"
 CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS

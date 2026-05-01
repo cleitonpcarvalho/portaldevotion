@@ -54,15 +54,9 @@ export default function Dashboard() {
     const fetchDashboard = async () => {
       setLoadError(false)
       try {
-        const cacheBuster = Date.now()
         const [profileResponse, statsResponse] = await Promise.all([
           apiClient.get('/auth/me/'),
-          apiClient.get(`/network/my-stats/?t=${cacheBuster}`, {
-            headers: {
-              'Cache-Control': 'no-cache',
-              Pragma: 'no-cache',
-            },
-          }),
+          apiClient.get('/network/my-stats/'),
         ])
 
         const profileData = profileResponse.data
@@ -90,12 +84,7 @@ export default function Dashboard() {
   useEffect(() => {
     const refreshStats = async () => {
       try {
-        const { data } = await apiClient.get(`/network/my-stats/?t=${Date.now()}`, {
-          headers: {
-            'Cache-Control': 'no-cache',
-            Pragma: 'no-cache',
-          },
-        })
+        const { data } = await apiClient.get('/network/my-stats/')
         setStats(data)
       } catch {
         // Manter último valor visível para não piscar o dashboard.
