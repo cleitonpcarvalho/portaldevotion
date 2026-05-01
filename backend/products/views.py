@@ -2,7 +2,6 @@ import logging
 import traceback
 
 from rest_framework import permissions, status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -196,10 +195,6 @@ class ProductDetailView(APIView):
         serializer.save()
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-
-class ProductDeleteView(APIView):
-    permission_classes = [IsAuthenticated]
-
     def delete(self, request, pk):
         logger.info("Delete attempt by user: %s, is_authenticated: %s", request.user.username, request.user.is_authenticated)
         try:
@@ -241,7 +236,7 @@ class ProductDeleteView(APIView):
 
 
 class ProductDebugView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, pk):
         try:
@@ -265,9 +260,3 @@ class ProductDebugView(APIView):
             return Response(data)
         except Exception as exc:
             return Response({"error": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
-def product_detail_or_delete(request, pk, *args, **kwargs):
-    if request.method.upper() == "DELETE":
-        return ProductDeleteView.as_view()(request, pk=pk, *args, **kwargs)
-    return ProductDetailView.as_view()(request, pk=pk, *args, **kwargs)
