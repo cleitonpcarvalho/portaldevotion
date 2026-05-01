@@ -1,4 +1,6 @@
 from decimal import Decimal, InvalidOperation
+import logging
+import traceback
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -7,6 +9,8 @@ from django.db.models import Sum
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -20,6 +24,7 @@ from orders.models import Order
 from .models import CommissionRule, Rank, SystemConfig
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 
 def _first_day_of_current_month():
@@ -113,6 +118,88 @@ class MyTreeView(APIView):
 
         tree = _build_tree_node(profile, max_depth=max_depth, request=request)
         return Response(tree, status=status.HTTP_200_OK)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+@never_cache
+def my_stats(request):
+    try:
+        profile = getattr(request.user, "userprofile", None) or getattr(request.user, "profile", None)
+        if not profile:
+            return Response({"error": "Perfil de utilizador não encontrado."}, status=status.HTTP_404_NOT_FOUND)
+
+        now = timezone.now()
+        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+        total_commissions = (
+            CommissionEntry.objects.filter(
+                beneficiary=profile,
+                created_at__gte=month_start,
+            )
+            .aggregate(total=Sum("amount_earned"))
+            .get("total")
+            or Decimal("0.00")
+        )
+
+        current_rank_level = profile.rank.level if profile.rank else 0
+        next_rank = Rank.objects.filter(level=current_rank_level + 1).first()
+
+        personal_volume_value = float(profile.personal_volume_this_month or 0)
+        group_volume_value = float(profile.group_volume_this_month or 0)
+        qualified_directs_value = profile.qualified_directs_this_month or 0
+
+        data = {
+            "rank": {
+                "name": profile.rank.name if profile.rank else "Sem escalão",
+                "level": profile.rank.level if profile.rank else 0,
+            },
+            "personal_volume": personal_volume_value,
+            "group_volume": group_volume_value,
+            "qualified_directs": qualified_directs_value,
+            "personal_volume_this_month": personal_volume_value,
+            "group_volume_this_month": group_volume_value,
+            "qualified_directs_this_month": qualified_directs_value,
+            "is_active_this_month": profile.is_active_this_month,
+            "total_commissions_this_month": float(total_commissions),
+            "next_rank": {
+                "name": next_rank.name,
+                "level": next_rank.level,
+                "min_personal_volume": float(next_rank.min_personal_volume),
+                "min_qualified_directs": next_rank.min_qualified_directs,
+                "min_group_volume": float(next_rank.min_group_volume),
+            }
+            if next_rank
+            else None,
+            "progress_to_next_rank": {
+                "personal_volume_pct": min(
+                    100,
+                    int((personal_volume_value / float(next_rank.min_personal_volume)) * 100),
+                )
+                if next_rank and next_rank.min_personal_volume > 0
+                else 100,
+                "qualified_directs_pct": min(
+                    100,
+                    int((qualified_directs_value / next_rank.min_qualified_directs) * 100),
+                )
+                if next_rank and next_rank.min_qualified_directs > 0
+                else 100,
+                "group_volume_pct": min(
+                    100,
+                    int((group_volume_value / float(next_rank.min_group_volume)) * 100),
+                )
+                if next_rank and next_rank.min_group_volume > 0
+                else 100,
+            }
+            if next_rank
+            else None,
+        }
+
+        return Response(data, status=status.HTTP_200_OK)
+
+    except Exception as exc:
+        logger.error("my_stats error: %s\n%s", str(exc), traceback.format_exc())
+        return Response({"error": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class MyStatsView(APIView):

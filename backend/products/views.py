@@ -141,6 +141,16 @@ class ProductDeleteView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsAdminUser]
 
     def delete(self, request, pk):
+        logger.info(
+            "Delete attempt by user: %s, is_authenticated: %s",
+            getattr(request.user, "username", "unknown"),
+            getattr(request.user, "is_authenticated", False),
+        )
+        try:
+            logger.info("User role: %s", request.user.userprofile.role)
+        except Exception as exc:
+            logger.error("Could not get user role: %s", exc)
+
         try:
             product = Product.objects.get(pk=pk)
 

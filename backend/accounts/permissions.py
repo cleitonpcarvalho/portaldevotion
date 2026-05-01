@@ -1,4 +1,5 @@
 from rest_framework import permissions
+from rest_framework.permissions import BasePermission
 
 
 class HasUserProfilePermission(permissions.BasePermission):
@@ -35,12 +36,19 @@ class IsAdminRole(HasUserProfilePermission):
         return bool(profile and getattr(profile, "role", None) == "admin")
 
 
-class IsAdminUser(HasUserProfilePermission):
+class IsAdminUser(BasePermission):
     def has_permission(self, request, view):
-        if not super().has_permission(request, view):
+        user = getattr(request, "user", None)
+        if not user or not user.is_authenticated:
             return False
-        profile = self._get_profile(request)
-        return bool(profile and getattr(profile, "role", None) == "admin")
+
+        try:
+            return user.userprofile.role == "admin"
+        except Exception:
+            try:
+                return user.profile.role == "admin"
+            except Exception:
+                return bool(user.is_superuser or user.is_staff)
 
 
 class IsDistribuidoraOrAdmin(HasUserProfilePermission):
