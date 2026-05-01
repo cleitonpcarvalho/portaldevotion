@@ -1,6 +1,7 @@
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
+from django.db.models import Sum
 from django.utils import timezone
 from rest_framework import permissions, status
 from rest_framework.response import Response
@@ -8,6 +9,7 @@ from rest_framework.views import APIView
 
 from accounts.permissions import IsAdminRole, IsDistribuidoraOrAdmin
 from commissions.calculator import calculate_commissions
+from commissions.models import CommissionEntry
 from network.models import SystemConfig
 from products.models import Product
 
@@ -24,6 +26,10 @@ def _get_payment_iban():
         },
     )
     return config.value
+
+
+def _to_money_decimal(value) -> Decimal:
+    return Decimal(value or 0).quantize(Decimal("0.01"))
 
 
 def _get_decimal_system_config(key: str, default: str) -> Decimal:
@@ -133,7 +139,7 @@ class OrderListCreateView(APIView):
             "payment_instructions": {
                 "iban": payment_iban,
                 "reference": order.order_code,
-                "message": "Efectue a transferência para o IBAN indicado e use o código como referência de pagamento.",
+                "message": "Efectue a transferência bancária para o IBAN indicado e use o código como referência de pagamento.",
             },
         }
         return Response(response_payload, status=status.HTTP_201_CREATED)
@@ -212,7 +218,7 @@ class OrderConfirmView(APIView):
         ancestors = distribuidora.get_ancestors(max_depth=max_network_depth)
         for ancestor in ancestors:
             ancestor.group_volume_this_month = (
-                ancestor.group_volume_this_month + order.total_points
+                ancestor.group_volume_this_month + order.total_amount
             ).quantize(Decimal("0.01"))
             ancestor_update_fields = ["group_volume_this_month"]
 
@@ -222,10 +228,37 @@ class OrderConfirmView(APIView):
 
             ancestor.save(update_fields=ancestor_update_fields)
 
-        calculate_commissions(order)
+        created_entries = calculate_commissions(order)
+        total_commissions_distributed = (
+            _to_money_decimal(
+                sum((entry.amount_earned for entry in created_entries), start=Decimal("0.00"))
+            )
+            if created_entries
+            else _to_money_decimal(
+                CommissionEntry.objects.filter(order=order).aggregate(total=Sum("amount_earned")).get("total")
+            )
+        )
+        total_order_value = _to_money_decimal(order.total_amount)
+        company_revenue = _to_money_decimal(total_order_value - total_commissions_distributed)
 
         return Response(
-            {"message": "Encomenda confirmada e comissões calculadas"},
+            {
+                "message": "Encomenda confirmada",
+                "order_code": order.order_code,
+                "financial_summary": {
+                    "total_order_value": total_order_value,
+                    "total_commissions_distributed": total_commissions_distributed,
+                    "company_revenue": company_revenue,
+                    "commissions_breakdown": [
+                        {
+                            "distribuidora": entry.beneficiary.user.username,
+                            "network_level": entry.network_level,
+                            "amount": _to_money_decimal(entry.amount_earned),
+                        }
+                        for entry in created_entries
+                    ],
+                },
+            },
             status=status.HTTP_200_OK,
         )
 

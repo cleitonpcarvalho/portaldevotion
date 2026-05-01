@@ -223,18 +223,32 @@ export default function Produtos() {
             <div className="mt-4 border-t border-brand-light/20 pt-4 text-sm">
               <p className="text-brand-light/80">IBAN: {successOrder.payment_instructions?.iban}</p>
               <p className="text-brand-light/80">Referência: {successOrder.payment_instructions?.reference || successOrder.order_code}</p>
-              <p className="mt-2 text-brand-light/80">Use o código acima como referência da transferência.</p>
+              <p className="mt-2 text-brand-light/80">
+                Efectue a transferência bancária para o IBAN indicado e use o código como referência de pagamento.
+              </p>
             </div>
-            <button
-              type="button"
-              className="btn btn-secondary mt-5"
-              onClick={() => {
-                setCart({})
-                setSuccessOrder(null)
-              }}
-            >
-              Fechar
-            </button>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setCart({})
+                  setSuccessOrder(null)
+                }}
+              >
+                Já Efectuei a Transferência
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setCart({})
+                  setSuccessOrder(null)
+                }}
+              >
+                Fechar
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

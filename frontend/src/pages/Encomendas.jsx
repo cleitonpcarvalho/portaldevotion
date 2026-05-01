@@ -44,6 +44,7 @@ export default function Encomendas() {
   const [orders, setOrders] = useState([])
   const [detailsMap, setDetailsMap] = useState({})
   const [expandedCode, setExpandedCode] = useState('')
+  const [confirmationSummary, setConfirmationSummary] = useState(null)
 
   const [loading, setLoading] = useState(true)
   const [loadingDetailCode, setLoadingDetailCode] = useState('')
@@ -106,11 +107,30 @@ export default function Encomendas() {
 
   const handleConfirm = async (orderCode) => {
     try {
-      await apiClient.post(`/orders/${orderCode}/confirm/`)
-      await Promise.all([loadOrders(), refreshOrderDetailIfExpanded(orderCode)])
+      const { data } = await apiClient.post(`/orders/${orderCode}/confirm/`)
+
+      if (data?.financial_summary) {
+        setConfirmationSummary({
+          orderCode: data.order_code || orderCode,
+          totalOrderValue: data.financial_summary.total_order_value,
+          totalCommissionsDistributed: data.financial_summary.total_commissions_distributed,
+          companyRevenue: data.financial_summary.company_revenue,
+          commissionsBreakdown: Array.isArray(data.financial_summary.commissions_breakdown)
+            ? data.financial_summary.commissions_breakdown
+            : [],
+        })
+      } else {
+        await Promise.all([loadOrders(), refreshOrderDetailIfExpanded(orderCode)])
+      }
     } catch {
       setActionError('Não foi possível confirmar a encomenda.')
     }
+  }
+
+  const closeConfirmationSummary = async () => {
+    const orderCode = confirmationSummary?.orderCode
+    setConfirmationSummary(null)
+    await Promise.all([loadOrders(), orderCode ? refreshOrderDetailIfExpanded(orderCode) : Promise.resolve()])
   }
 
   const handleCancel = async (orderCode) => {
@@ -251,6 +271,74 @@ export default function Encomendas() {
           </tbody>
         </table>
       </section>
+
+      {confirmationSummary ? (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 px-4">
+          <div className="brand-card w-full max-w-4xl">
+            <h2 className="page-title !mb-1 !text-[38px]">Encomenda Confirmada</h2>
+            <p className="mb-4 text-sm text-brand-light/80">Código: {confirmationSummary.orderCode}</p>
+
+            <div className="mb-6 grid gap-4 md:grid-cols-3">
+              <article className="brand-card !p-5">
+                <p className="stats-label">Valor Total</p>
+                <p className="stats-number">{formatEuro(confirmationSummary.totalOrderValue)}</p>
+              </article>
+              <article className="brand-card !p-5">
+                <p className="stats-label">Distribuído à Rede</p>
+                <p className="mt-1 text-[clamp(1.7rem,4vw,36px)] font-semibold leading-none text-emerald-300">
+                  {formatEuro(confirmationSummary.totalCommissionsDistributed)}
+                </p>
+              </article>
+              <article className="brand-card !p-5">
+                <p className="stats-label">Receita da Empresa</p>
+                <p className="stats-number">{formatEuro(confirmationSummary.companyRevenue)}</p>
+              </article>
+            </div>
+
+            <h3 className="page-title !mb-3 !text-[30px]">Distribuição de Comissões</h3>
+            <div className="brand-table-wrap">
+              <table className="brand-table min-w-[680px]">
+                <thead>
+                  <tr>
+                    <th>Distribuidora</th>
+                    <th>Nível de Rede</th>
+                    <th>Valor Recebido</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {confirmationSummary.commissionsBreakdown.length ? (
+                    <>
+                      {confirmationSummary.commissionsBreakdown.map((entry, index) => (
+                        <tr key={`${entry.distribuidora}-${entry.network_level}-${index}`}>
+                          <td>{entry.distribuidora}</td>
+                          <td>Nível {entry.network_level}</td>
+                          <td>{formatEuro(entry.amount)}</td>
+                        </tr>
+                      ))}
+                      <tr>
+                        <td colSpan={2} className="text-right font-semibold text-brand-light">
+                          Total
+                        </td>
+                        <td className="font-semibold text-brand-gold">{formatEuro(confirmationSummary.totalCommissionsDistributed)}</td>
+                      </tr>
+                    </>
+                  ) : (
+                    <tr>
+                      <td colSpan={3}>
+                        <div className="empty-devotion">Sem comissões distribuídas para esta encomenda.</div>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <button type="button" className="btn btn-secondary mt-5" onClick={closeConfirmationSummary}>
+              Fechar
+            </button>
+          </div>
+        </div>
+      ) : null}
     </main>
   )
 }

@@ -19,6 +19,7 @@ urlpatterns = [
     path("api/products/", include("products.urls")),
     path("api/orders/", include("orders.urls")),
     path("api/network/", include("network.urls")),
+    path("api/admin/commissions/", include("commissions.admin_urls")),
     path("api/admin/", include("network.admin_urls")),
 ]
 
