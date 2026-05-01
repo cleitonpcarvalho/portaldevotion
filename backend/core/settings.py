@@ -131,23 +131,19 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-def is_supabase_configured() -> bool:
-    placeholder_values = {
-        "",
-        "YOUR_SUPABASE_SERVICE_KEY",
-        "YOUR_SERVICE_ROLE_KEY",
-        "your_supabase_service_key",
-        "placeholder",
-    }
-    service_key = SUPABASE_SERVICE_KEY.strip()
-    return bool(
-        SUPABASE_URL
-        and service_key not in placeholder_values
-        and not service_key.startswith("sb_publishable_")
+def _is_supabase_configured() -> bool:
+    key = SUPABASE_SERVICE_KEY.strip()
+    placeholder_values = {"YOUR_SERVICE_ROLE_KEY", "YOUR_SUPABASE_SERVICE_KEY"}
+    return (
+        bool(SUPABASE_URL)
+        and bool(key)
+        and key not in placeholder_values
+        and not key.startswith("sb_publishable_")
+        and len(key) > 20
     )
 
 
-SUPABASE_CONFIGURED = is_supabase_configured()
+SUPABASE_CONFIGURED = _is_supabase_configured()
 USE_SUPABASE_STORAGE = SUPABASE_CONFIGURED
 
 if USE_SUPABASE_STORAGE:
@@ -161,6 +157,7 @@ if USE_SUPABASE_STORAGE:
         },
     }
 else:
+    DEFAULT_FILE_STORAGE = "django.core.files.storage.FileSystemStorage"
     STORAGES = {
         "default": {
             "BACKEND": "django.core.files.storage.FileSystemStorage",

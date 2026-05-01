@@ -1,4 +1,5 @@
 import logging
+import traceback
 
 from rest_framework import permissions, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -53,20 +54,35 @@ class ProductListCreateView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def post(self, request):
-        payload = _normalize_payload(request)
-        serializer = ProductAdminSerializer(data=payload, context={"request": request})
-        if not serializer.is_valid():
-            logger.warning("Product create validation failed", extra={"errors": serializer.errors})
+        try:
+            payload = _normalize_payload(request)
+
+            if not request.FILES.get("image"):
+                payload.pop("image", None)
+
+            serializer = ProductAdminSerializer(data=payload, context={"request": request})
+            if not serializer.is_valid():
+                logger.warning("Product create validation failed", extra={"errors": serializer.errors})
+                return Response(
+                    {
+                        "detail": _first_serializer_error(serializer.errors),
+                        "errors": serializer.errors,
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        except Exception as exc:
+            logger.error("Product creation error: %s", str(exc))
+            logger.error(traceback.format_exc())
             return Response(
                 {
-                    "detail": _first_serializer_error(serializer.errors),
-                    "errors": serializer.errors,
+                    "error": str(exc),
+                    "detail": traceback.format_exc(),
                 },
-                status=status.HTTP_400_BAD_REQUEST,
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
-
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
 class ProductDistribuidoraListView(APIView):

@@ -8,20 +8,22 @@ def _build_absolute_image_url(obj: Product, request) -> str | None:
     if not obj.image:
         return None
 
-    raw_url = obj.image.url or ""
-    if raw_url.startswith("http://") or raw_url.startswith("https://"):
-        return raw_url
+    name = str(obj.image)
+    if name.startswith("http"):
+        return name
 
-    normalized_path = raw_url if raw_url.startswith("/") else f"/{raw_url}"
+    normalized_name = name.replace("\\", "/").lstrip("/")
+    if normalized_name.startswith("products/"):
+        normalized_name = normalized_name[len("products/") :]
+
+    supabase_url = settings.SUPABASE_URL.rstrip("/")
+    if supabase_url:
+        return f"{supabase_url}/storage/v1/object/public/products/{normalized_name}"
 
     if request:
-        return request.build_absolute_uri(normalized_path)
+        return request.build_absolute_uri(f"/media/{normalized_name}")
 
-    backend_url = getattr(settings, "BACKEND_URL", "").rstrip("/")
-    if backend_url:
-        return f"{backend_url}{normalized_path}"
-
-    return normalized_path
+    return None
 
 
 class ProductBaseSerializer(serializers.ModelSerializer):
