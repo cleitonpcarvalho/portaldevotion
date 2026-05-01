@@ -1,13 +1,14 @@
 import logging
 import traceback
 
+from django.db.models import Count
+from django.db.models.deletion import ProtectedError
 from rest_framework import permissions, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import IsAdminRole, IsDistribuidoraOrAdmin
-from accounts.models import UserProfile
+from accounts.permissions import IsAdminRole, IsAdminUser, IsDistribuidoraOrAdmin
 
 from .models import Product
 from .serializers import ProductAdminSerializer, ProductCatalogSerializer, ProductDistribuidoraSerializer
@@ -29,68 +30,23 @@ def _first_serializer_error(errors):
 
 
 def _normalize_payload(request):
-    payload = request.data.copy()
+    # request.data may hold UploadedFile objects. QueryDict.copy() deep-copies
+    # values and can raise "cannot pickle 'BufferedRandom' instances" on py3.14.
+    payload = {}
+    for key in request.data.keys():
+        if key == "image":
+            continue
+        payload[key] = request.data.get(key)
 
     points = payload.get("points")
     if points in (None, "", "null"):
         payload["points"] = payload.get("price_admin")
 
-    if "image" in payload and not request.FILES.get("image"):
-        payload.pop("image")
+    image_file = request.FILES.get("image")
+    if image_file:
+        payload["image"] = image_file
 
     return payload
-
-
-def _resolve_profile_role(user):
-    if not user:
-        return None
-
-    try:
-        role = getattr(user.userprofile, "role", None)
-        if role:
-            return str(role).strip().lower()
-    except Exception:
-        pass
-
-    try:
-        role = getattr(user.profile, "role", None)
-        if role:
-            return str(role).strip().lower()
-    except Exception:
-        pass
-
-    role = (
-        UserProfile.objects.filter(user_id=user.id).values_list("role", flat=True).first()
-        if getattr(user, "id", None)
-        else None
-    )
-    if role:
-        return str(role).strip().lower()
-    return None
-
-
-def _is_portal_admin(request):
-    user = getattr(request, "user", None)
-    if not user or not user.is_authenticated:
-        return False
-
-    if user.is_superuser or user.is_staff:
-        return True
-
-    role = _resolve_profile_role(user)
-    if role == "admin":
-        return True
-
-    token = getattr(request, "auth", None)
-    if token is not None and hasattr(token, "get"):
-        try:
-            token_role = str(token.get("role", "")).strip().lower()
-            if token_role == "admin":
-                return True
-        except Exception:
-            pass
-
-    return False
 
 
 class ProductListCreateView(APIView):
@@ -110,9 +66,6 @@ class ProductListCreateView(APIView):
         try:
             payload = _normalize_payload(request)
 
-            if not request.FILES.get("image"):
-                payload.pop("image", None)
-
             serializer = ProductAdminSerializer(data=payload, context={"request": request})
             if not serializer.is_valid():
                 logger.warning("Product create validation failed", extra={"errors": serializer.errors})
@@ -131,8 +84,8 @@ class ProductListCreateView(APIView):
             logger.error(traceback.format_exc())
             return Response(
                 {
+                    "detail": "Erro interno ao criar produto.",
                     "error": str(exc),
-                    "detail": traceback.format_exc(),
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
@@ -143,7 +96,7 @@ class ProductDistribuidoraListView(APIView):
 
     def get(self, request):
         if request.user.profile.role == "admin":
-            products = Product.objects.all().order_by("name")
+            products = Product.objects.annotate(linked_orders_count=Count("order_items")).order_by("name")
             serializer = ProductAdminSerializer(products, many=True, context={"request": request})
             return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -153,16 +106,13 @@ class ProductDistribuidoraListView(APIView):
 
 
 class ProductDetailView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsAdminUser]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_object(self, pk):
         return Product.objects.filter(pk=pk).first()
 
     def get(self, request, pk):
-        if not _is_portal_admin(request):
-            return Response({"error": "Sem permissão de admin para aceder ao produto."}, status=status.HTTP_403_FORBIDDEN)
-
         product = self.get_object(pk)
         if not product:
             return Response({"detail": "Produto não encontrado."}, status=status.HTTP_404_NOT_FOUND)
@@ -171,9 +121,6 @@ class ProductDetailView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def put(self, request, pk):
-        if not _is_portal_admin(request):
-            return Response({"error": "Sem permissão de admin para atualizar produtos."}, status=status.HTTP_403_FORBIDDEN)
-
         product = self.get_object(pk)
         if not product:
             return Response({"detail": "Produto não encontrado."}, status=status.HTTP_404_NOT_FOUND)
@@ -196,22 +143,17 @@ class ProductDetailView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def delete(self, request, pk):
-        logger.info("Delete attempt by user: %s, is_authenticated: %s", request.user.username, request.user.is_authenticated)
-        try:
-            logger.info("User role: %s", request.user.userprofile.role)
-        except Exception as exc:
-            logger.error("Could not get user role: %s", exc)
-
-        resolved_role = _resolve_profile_role(request.user)
         logger.info(
-            "Resolved role for delete: %s | is_superuser=%s | is_staff=%s",
-            resolved_role,
+            "Delete attempt by user: %s, is_authenticated: %s, is_superuser: %s, is_staff: %s",
+            request.user.username,
+            request.user.is_authenticated,
             request.user.is_superuser,
             request.user.is_staff,
         )
-
-        if not _is_portal_admin(request):
-            return Response({"error": "Sem permissão de admin para eliminar produtos."}, status=status.HTTP_403_FORBIDDEN)
+        try:
+            logger.info("User profile role: %s", request.user.profile.role)
+        except Exception as exc:
+            logger.error("Could not get user profile role: %s", exc)
 
         logger.info("DELETE product %s by %s", pk, request.user.username)
         try:
@@ -230,33 +172,16 @@ class ProductDetailView(APIView):
 
         except Product.DoesNotExist:
             return Response({"error": "Produto não encontrado"}, status=status.HTTP_404_NOT_FOUND)
+        except ProtectedError:
+            # Product is linked to orders (OrderItem.product uses PROTECT).
+            # Keep financial history consistent and return actionable feedback.
+            return Response(
+                {
+                    "detail": "Este produto não pode ser eliminado porque já está associado a encomendas. Pode ocultá-lo para impedir novas vendas.",
+                    "code": "product_linked_to_orders",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
         except Exception as exc:
             logger.error("Product delete error: %s\n%s", exc, traceback.format_exc())
-            return Response({"error": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
-class ProductDebugView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
-
-    def get(self, request, pk):
-        try:
-            user = request.user
-            data = {
-                "username": user.username,
-                "is_authenticated": user.is_authenticated,
-                "is_superuser": user.is_superuser,
-                "is_staff": user.is_staff,
-            }
-            try:
-                data["role"] = user.userprofile.role
-                data["has_userprofile"] = True
-            except Exception as exc:
-                data["has_userprofile"] = False
-                data["userprofile_error"] = str(exc)
-                try:
-                    data["role"] = user.profile.role
-                except Exception:
-                    pass
-            return Response(data)
-        except Exception as exc:
             return Response({"error": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

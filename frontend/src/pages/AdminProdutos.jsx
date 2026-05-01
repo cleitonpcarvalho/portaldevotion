@@ -197,6 +197,12 @@ export default function AdminProdutos() {
       return
     }
 
+    if (!productPendingDelete.can_delete) {
+      setActionError('Este produto já foi usado em encomendas e não pode ser eliminado. Pode usar "Ocultar".')
+      setProductPendingDelete(null)
+      return
+    }
+
     setActionError('')
     setSuccess('')
 
@@ -367,7 +373,14 @@ export default function AdminProdutos() {
                       </div>
                     )}
                   </td>
-                  <td className="font-semibold text-brand-light">{product.name}</td>
+                  <td className="font-semibold text-brand-light">
+                    {product.name}
+                    {!product.can_delete ? (
+                      <p className="mt-1 text-xs text-brand-light/60">
+                        Associado a {Number(product.linked_orders_count || 0)} encomenda(s)
+                      </p>
+                    ) : null}
+                  </td>
                   <td>{formatEuro(product.price_admin)}</td>
                   <td>{formatEuro(product.price_catalog)}</td>
                   <td>{Number(product.points || 0).toFixed(2)}</td>
@@ -390,7 +403,27 @@ export default function AdminProdutos() {
                         {product.is_active ? 'Ocultar' : 'Mostrar'}
                       </button>
 
-                      <button type="button" className="btn btn-danger" onClick={() => setProductPendingDelete(product)}>
+                      <button
+                        type="button"
+                        className={`btn btn-danger ${!product.can_delete ? 'cursor-not-allowed opacity-60' : ''}`}
+                        title={
+                          !product.can_delete
+                            ? 'Este produto já foi usado em encomendas e não pode ser eliminado.'
+                            : undefined
+                        }
+                        disabled={!product.can_delete}
+                        onClick={() => {
+                          setActionError('')
+                          setSuccess('')
+                          if (!product.can_delete) {
+                            setActionError(
+                              'Este produto já foi usado em encomendas e não pode ser eliminado. Pode usar "Ocultar".',
+                            )
+                            return
+                          }
+                          setProductPendingDelete(product)
+                        }}
+                      >
                         Eliminar
                       </button>
                     </div>

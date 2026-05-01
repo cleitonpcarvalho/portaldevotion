@@ -50,6 +50,8 @@ class ProductDistribuidoraSerializer(ProductBaseSerializer):
 
 class ProductAdminSerializer(serializers.ModelSerializer):
     image_url = serializers.SerializerMethodField(read_only=True)
+    linked_orders_count = serializers.SerializerMethodField(read_only=True)
+    can_delete = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = Product
@@ -63,10 +65,21 @@ class ProductAdminSerializer(serializers.ModelSerializer):
             "price_catalog",
             "points",
             "is_active",
+            "linked_orders_count",
+            "can_delete",
             "created_at",
         )
-        read_only_fields = ("id", "created_at", "image_url")
+        read_only_fields = ("id", "created_at", "image_url", "linked_orders_count", "can_delete")
 
     def get_image_url(self, obj: Product):
         request = self.context.get("request")
         return _build_absolute_image_url(obj, request)
+
+    def get_linked_orders_count(self, obj: Product):
+        annotated_count = getattr(obj, "linked_orders_count", None)
+        if annotated_count is not None:
+            return int(annotated_count)
+        return int(obj.order_items.count())
+
+    def get_can_delete(self, obj: Product):
+        return self.get_linked_orders_count(obj) == 0
