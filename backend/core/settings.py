@@ -57,6 +57,10 @@ def _parse_database_url(database_url: str) -> dict[str, str | int]:
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "unsafe-dev-key")
 DEBUG = _env_bool("DEBUG", default=True)
 ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8002").rstrip("/")
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
+SUPABASE_SERVICE_KEY = os.getenv("SUPABASE_SERVICE_KEY", "").strip()
+SUPABASE_STORAGE_BUCKET = os.getenv("SUPABASE_STORAGE_BUCKET", "products").strip() or "products"
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -121,14 +125,28 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
-MEDIA_URL = "media/"
+MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-SUPABASE_SERVICE_KEY = os.getenv("SUPABASE_SERVICE_KEY", "").strip()
-USE_SUPABASE_STORAGE = bool(
-    SUPABASE_SERVICE_KEY and SUPABASE_SERVICE_KEY != "YOUR_SUPABASE_SERVICE_KEY"
-)
+def is_supabase_configured() -> bool:
+    placeholder_values = {
+        "",
+        "YOUR_SUPABASE_SERVICE_KEY",
+        "YOUR_SERVICE_ROLE_KEY",
+        "your_supabase_service_key",
+        "placeholder",
+    }
+    service_key = SUPABASE_SERVICE_KEY.strip()
+    return bool(
+        SUPABASE_URL
+        and service_key not in placeholder_values
+        and not service_key.startswith("sb_publishable_")
+    )
+
+
+SUPABASE_CONFIGURED = is_supabase_configured()
+USE_SUPABASE_STORAGE = SUPABASE_CONFIGURED
 
 if USE_SUPABASE_STORAGE:
     DEFAULT_FILE_STORAGE = "core.storage_backend.SupabaseStorage"

@@ -6,6 +6,10 @@ function formatEuro(value) {
   return `€${number.toFixed(2)}`
 }
 
+function hasValidImageUrl(imageUrl) {
+  return typeof imageUrl === 'string' && imageUrl.trim().toLowerCase().startsWith('http')
+}
+
 const initialForm = {
   name: '',
   description: '',
@@ -20,6 +24,8 @@ export default function AdminProdutos() {
   const [products, setProducts] = useState([])
   const [form, setForm] = useState(initialForm)
   const [editingProductId, setEditingProductId] = useState(null)
+  const [existingImagePreview, setExistingImagePreview] = useState('')
+  const [selectedImagePreview, setSelectedImagePreview] = useState('')
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -45,6 +51,14 @@ export default function AdminProdutos() {
     loadProducts()
   }, [])
 
+  useEffect(() => {
+    return () => {
+      if (selectedImagePreview.startsWith('blob:')) {
+        URL.revokeObjectURL(selectedImagePreview)
+      }
+    }
+  }, [selectedImagePreview])
+
   const sortedProducts = useMemo(() => {
     return [...products].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-PT'))
   }, [products])
@@ -54,7 +68,16 @@ export default function AdminProdutos() {
     setProducts(Array.isArray(data) ? data : [])
   }
 
+  const clearSelectedPreview = () => {
+    if (selectedImagePreview.startsWith('blob:')) {
+      URL.revokeObjectURL(selectedImagePreview)
+    }
+    setSelectedImagePreview('')
+  }
+
   const resetForm = () => {
+    clearSelectedPreview()
+    setExistingImagePreview('')
     setForm(initialForm)
     setEditingProductId(null)
   }
@@ -63,6 +86,8 @@ export default function AdminProdutos() {
     setActionError('')
     setSuccess('')
     setEditingProductId(product.id)
+    clearSelectedPreview()
+    setExistingImagePreview(hasValidImageUrl(product.image_url) ? product.image_url : '')
     setForm({
       name: product.name || '',
       description: product.description || '',
@@ -72,6 +97,22 @@ export default function AdminProdutos() {
       is_active: Boolean(product.is_active),
       image: null,
     })
+  }
+
+  const handleImageChange = (event) => {
+    const selectedFile = event.target.files?.[0] || null
+
+    clearSelectedPreview()
+
+    if (selectedFile) {
+      const objectUrl = URL.createObjectURL(selectedFile)
+      setSelectedImagePreview(objectUrl)
+    }
+
+    setForm((prev) => ({
+      ...prev,
+      image: selectedFile,
+    }))
   }
 
   const handleSubmit = async (event) => {
@@ -129,6 +170,8 @@ export default function AdminProdutos() {
   if (loading) {
     return <div className="loading-devotion">A carregar...</div>
   }
+
+  const previewToShow = selectedImagePreview || existingImagePreview
 
   return (
     <main className="page-shell">
@@ -206,18 +249,24 @@ export default function AdminProdutos() {
 
           <label>
             <span className="brand-label">Imagem</span>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(event) =>
-                setForm((prev) => ({
-                  ...prev,
-                  image: event.target.files?.[0] || null,
-                }))
-              }
-              className="brand-input"
-            />
+            <input type="file" accept="image/*" onChange={handleImageChange} className="brand-input" />
           </label>
+
+          {previewToShow ? (
+            <div className="md:col-span-2">
+              <p className="brand-label">Pré-visualização da imagem</p>
+              <div className="h-[180px] w-[180px] overflow-hidden rounded-sm border border-brand-gold/35 bg-black/20">
+                <img
+                  src={previewToShow}
+                  alt="Pré-visualização"
+                  className="h-full w-full object-cover"
+                  onError={(event) => {
+                    event.currentTarget.style.display = 'none'
+                  }}
+                />
+              </div>
+            </div>
+          ) : null}
 
           <label className="md:col-span-2 flex items-center gap-3 text-sm text-brand-light/90">
             <input
@@ -258,7 +307,7 @@ export default function AdminProdutos() {
               sortedProducts.map((product) => (
                 <tr key={product.id}>
                   <td>
-                    {product.image_url ? (
+                    {hasValidImageUrl(product.image_url) ? (
                       <img src={product.image_url} alt={product.name} className="h-[60px] w-[60px] rounded-sm object-cover" />
                     ) : (
                       <div className="flex h-[60px] w-[60px] items-center justify-center rounded-sm border border-brand-light/20 text-[10px] text-brand-light/60">

@@ -1,11 +1,12 @@
 from django.core.management.base import BaseCommand, CommandError
+from django.conf import settings
 from django.db import connection
 
 from core.supabase_client import supabase_client
 
 
 class Command(BaseCommand):
-    help = "Cria/configura o bucket Supabase Storage 'products' como público."
+    help = "Cria/configura o bucket Supabase Storage configurado como público."
 
     def _ensure_bucket_via_sql(self, bucket_name: str):
         # Fallback para ambientes sem service key disponível.
@@ -21,15 +22,15 @@ class Command(BaseCommand):
             )
 
     def handle(self, *args, **options):
-        bucket_name = "products"
-        if supabase_client is None:
+        bucket_name = getattr(settings, "SUPABASE_STORAGE_BUCKET", "products")
+        if not getattr(settings, "SUPABASE_CONFIGURED", False) or supabase_client is None:
             self.stdout.write(
                 self.style.WARNING(
                     "SUPABASE_SERVICE_KEY ausente/inválida; a configurar bucket via SQL (fallback)."
                 )
             )
             self._ensure_bucket_via_sql(bucket_name)
-            self.stdout.write(self.style.SUCCESS("Bucket 'products' configurado como público (fallback SQL)."))
+            self.stdout.write(self.style.SUCCESS(f"Bucket '{bucket_name}' configurado como público (fallback SQL)."))
             return
 
         try:
@@ -41,12 +42,12 @@ class Command(BaseCommand):
 
             if bucket_name not in bucket_names:
                 supabase_client.storage.create_bucket(bucket_name, {"public": True})
-                self.stdout.write(self.style.SUCCESS("Bucket 'products' criado."))
+                self.stdout.write(self.style.SUCCESS(f"Bucket '{bucket_name}' criado."))
             else:
-                self.stdout.write("Bucket 'products' já existe.")
+                self.stdout.write(f"Bucket '{bucket_name}' já existe.")
 
             supabase_client.storage.update_bucket(bucket_name, {"public": True})
-            self.stdout.write(self.style.SUCCESS("Bucket 'products' configurado como público."))
+            self.stdout.write(self.style.SUCCESS(f"Bucket '{bucket_name}' configurado como público."))
         except Exception as exc:  # pragma: no cover - depends on external API
             self.stdout.write(
                 self.style.WARNING(
@@ -57,4 +58,4 @@ class Command(BaseCommand):
                 self._ensure_bucket_via_sql(bucket_name)
             except Exception as sql_exc:
                 raise CommandError(f"Falha ao configurar Supabase Storage: {sql_exc}") from sql_exc
-            self.stdout.write(self.style.SUCCESS("Bucket 'products' configurado como público (fallback SQL)."))
+            self.stdout.write(self.style.SUCCESS(f"Bucket '{bucket_name}' configurado como público (fallback SQL)."))

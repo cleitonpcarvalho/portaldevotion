@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Lock } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import logoUrl from '../assets/logo-devotion.webp'
 import { apiClient } from '../lib/api'
@@ -24,37 +25,37 @@ function extractRegisterError(requestError) {
 export default function Register() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const refCode = (searchParams.get('ref') || '').trim()
+
   const [formData, setFormData] = useState({
     username: '',
     email: '',
     password: '',
-    referral_code: '',
   })
+  const [referralCode, setReferralCode] = useState(refCode || '')
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
 
-  const referralFromQuery = useMemo(() => (searchParams.get('ref') || '').trim(), [searchParams])
-  const hasReferralFromQuery = Boolean(referralFromQuery)
+  const hasReferralFromQuery = useMemo(() => Boolean(refCode), [refCode])
 
   useEffect(() => {
     document.title = 'Portal Devotion | Registo'
   }, [])
 
   useEffect(() => {
-    if (referralFromQuery) {
-      setFormData((prev) => ({
-        ...prev,
-        referral_code: referralFromQuery,
-      }))
-    }
-  }, [referralFromQuery])
+    setReferralCode(refCode || '')
+  }, [refCode])
 
   const handleChange = (event) => {
     const { name, value } = event.target
-    if (name === 'referral_code' && hasReferralFromQuery) {
+    setFormData((prev) => ({ ...prev, [name]: value }))
+  }
+
+  const handleReferralChange = (event) => {
+    if (hasReferralFromQuery) {
       return
     }
-    setFormData((prev) => ({ ...prev, [name]: value }))
+    setReferralCode(event.target.value)
   }
 
   const handleSubmit = async (event) => {
@@ -63,7 +64,10 @@ export default function Register() {
     setIsLoading(true)
 
     try {
-      await apiClient.post('/auth/register/', formData)
+      await apiClient.post('/auth/register/', {
+        ...formData,
+        referral_code: referralCode,
+      })
       navigate('/login?registered=1', { replace: true })
     } catch (requestError) {
       setError(extractRegisterError(requestError))
@@ -84,9 +88,11 @@ export default function Register() {
           <p className="mb-8 text-center text-sm text-brand-light/80">Crie a sua conta de distribuidora</p>
 
           {hasReferralFromQuery ? (
-            <p className="mb-5 border border-[color:var(--color-border-gold-soft)] bg-brand-gold/10 px-4 py-2 text-center text-xs uppercase tracking-[1.5px] text-brand-gold">
-              Está a ser convidada por uma distribuidora Devotion
-            </p>
+            <div className="mb-5 border border-brand-gold/60 bg-[oklch(0.09_0_0)] px-4 py-3 text-brand-gold">
+              <p className="font-heading text-base tracking-[1px]">
+                Está a ser convidada por uma distribuidora Dévotion. O seu código de convite foi preenchido automaticamente.
+              </p>
+            </div>
           ) : null}
 
           {error ? <div className="error-devotion">{error}</div> : null}
@@ -108,13 +114,16 @@ export default function Register() {
             </label>
 
             <label className="block text-sm">
-              <span className="brand-label">Código de convite (opcional)</span>
+              <span className="mb-2 flex items-center gap-2 brand-label">
+                Código de convite (opcional)
+                {hasReferralFromQuery ? <Lock size={14} /> : null}
+              </span>
               <input
-                className={`brand-input ${hasReferralFromQuery ? 'cursor-not-allowed opacity-80' : ''}`}
+                className={`brand-input ${hasReferralFromQuery ? 'border-brand-gold/70 bg-[oklch(0.12_0.01_85)]' : ''}`}
                 type="text"
                 name="referral_code"
-                value={formData.referral_code}
-                onChange={handleChange}
+                value={referralCode}
+                onChange={handleReferralChange}
                 placeholder="Introduza o código da sua patrocinadora"
                 readOnly={hasReferralFromQuery}
               />

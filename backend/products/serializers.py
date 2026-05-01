@@ -1,6 +1,27 @@
+from django.conf import settings
 from rest_framework import serializers
 
 from .models import Product
+
+
+def _build_absolute_image_url(obj: Product, request) -> str | None:
+    if not obj.image:
+        return None
+
+    raw_url = obj.image.url or ""
+    if raw_url.startswith("http://") or raw_url.startswith("https://"):
+        return raw_url
+
+    normalized_path = raw_url if raw_url.startswith("/") else f"/{raw_url}"
+
+    if request:
+        return request.build_absolute_uri(normalized_path)
+
+    backend_url = getattr(settings, "BACKEND_URL", "").rstrip("/")
+    if backend_url:
+        return f"{backend_url}{normalized_path}"
+
+    return normalized_path
 
 
 class ProductBaseSerializer(serializers.ModelSerializer):
@@ -11,12 +32,8 @@ class ProductBaseSerializer(serializers.ModelSerializer):
         fields = ("id", "name", "description", "image_url")
 
     def get_image_url(self, obj: Product):
-        if not obj.image:
-            return None
         request = self.context.get("request")
-        if request:
-            return request.build_absolute_uri(obj.image.url)
-        return obj.image.url
+        return _build_absolute_image_url(obj, request)
 
 
 class ProductCatalogSerializer(ProductBaseSerializer):
@@ -49,9 +66,5 @@ class ProductAdminSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "created_at", "image_url")
 
     def get_image_url(self, obj: Product):
-        if not obj.image:
-            return None
         request = self.context.get("request")
-        if request:
-            return request.build_absolute_uri(obj.image.url)
-        return obj.image.url
+        return _build_absolute_image_url(obj, request)

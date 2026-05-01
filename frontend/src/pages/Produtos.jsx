@@ -6,6 +6,36 @@ function formatEuro(value) {
   return `€${number.toFixed(2)}`
 }
 
+function hasValidImageUrl(imageUrl) {
+  return typeof imageUrl === 'string' && imageUrl.trim().toLowerCase().startsWith('http')
+}
+
+function ProductImage({ imageUrl, alt }) {
+  const [failed, setFailed] = useState(false)
+  const canRender = hasValidImageUrl(imageUrl) && !failed
+
+  if (!canRender) {
+    return (
+      <div
+        style={{
+          background: 'oklch(0.15 0 0)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          height: '200px',
+          color: 'oklch(0.71 0.085 80)',
+          fontFamily: "'Cormorant Garamond', serif",
+          letterSpacing: '2px',
+        }}
+      >
+        SEM IMAGEM
+      </div>
+    )
+  }
+
+  return <img src={imageUrl} alt={alt} className="h-full w-full object-cover" onError={() => setFailed(true)} />
+}
+
 export default function Produtos() {
   const [products, setProducts] = useState([])
   const [cart, setCart] = useState({})
@@ -130,24 +160,7 @@ export default function Produtos() {
             products.map((product) => (
               <article key={product.id} className="brand-card overflow-hidden !p-0">
                 <div className="h-[200px] w-full bg-black/20">
-                  {product.image_url ? (
-                    <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" />
-                  ) : (
-                    <div
-                      style={{
-                        background: 'oklch(0.15 0 0)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        height: '200px',
-                        color: 'oklch(0.71 0.085 80)',
-                        fontFamily: "'Cormorant Garamond', serif",
-                        letterSpacing: '2px',
-                      }}
-                    >
-                      SEM IMAGEM
-                    </div>
-                  )}
+                  <ProductImage imageUrl={product.image_url} alt={product.name} />
                 </div>
                 <div className="p-5">
                   <h2 className="page-title !mb-2 !text-[26px]">{product.name}</h2>

@@ -12,21 +12,30 @@ from .supabase_client import supabase_client
 
 @deconstructible
 class SupabaseStorage(Storage):
-    bucket_name = "products"
-
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.bucket_name = getattr(settings, "SUPABASE_STORAGE_BUCKET", "products")
+        self.supabase_url = getattr(settings, "SUPABASE_URL", "").rstrip("/")
         self._local_storage = FileSystemStorage(
             location=getattr(settings, "MEDIA_ROOT", None),
             base_url=getattr(settings, "MEDIA_URL", None),
         )
 
     def _use_supabase(self) -> bool:
-        return supabase_client is not None
+        return bool(getattr(settings, "SUPABASE_CONFIGURED", False) and supabase_client is not None)
 
     def _normalize_name(self, name: str) -> str:
         normalized = str(PurePosixPath(str(name).replace("\\", "/"))).lstrip("/")
+
+        # Local upload_to usa "products/"; no bucket products queremos apenas o filename/dir relativo.
+        prefix = "products/"
+        if normalized.startswith(prefix):
+            normalized = normalized[len(prefix) :]
+
         return normalized or uuid4().hex
+
+    def _public_url(self, normalized_name: str) -> str:
+        return f"{self.supabase_url}/storage/v1/object/public/{self.bucket_name}/{normalized_name}"
 
     def _open(self, name, mode="rb"):
         if not self._use_supabase():
@@ -58,6 +67,7 @@ class SupabaseStorage(Storage):
             file=file_obj,
             file_options={"content-type": content_type, "upsert": "false"},
         )
+
         return upload_name
 
     def delete(self, name):
@@ -82,19 +92,11 @@ class SupabaseStorage(Storage):
         return any(item.get("name") == filename for item in files)
 
     def url(self, name):
-        normalized_name = self._normalize_name(name)
-
         if not self._use_supabase():
-            return self._local_storage.url(normalized_name)
+            return self._local_storage.url(name)
 
-        public_url = supabase_client.storage.from_(self.bucket_name).get_public_url(normalized_name)
-        if isinstance(public_url, str):
-            return public_url
-
-        if isinstance(public_url, dict):
-            return public_url.get("publicURL") or public_url.get("public_url") or ""
-
-        return str(public_url)
+        normalized_name = self._normalize_name(name)
+        return self._public_url(normalized_name)
 
     def size(self, name):
         if not self._use_supabase():
