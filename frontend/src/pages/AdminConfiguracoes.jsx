@@ -161,20 +161,16 @@ export default function AdminConfiguracoes() {
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-7xl px-6 py-10 text-brand-light">
-      <header className="mb-8 border-b border-brand-light/20 pb-6">
-        <h1 className="font-heading text-3xl uppercase tracking-luxe text-brand-gold md:text-5xl">Configurações</h1>
-        <p className="mt-2 text-sm text-brand-light/80">Parâmetros do sistema, escalões e regras de comissão.</p>
+    <main className="page-shell">
+      <header className="page-header">
+        <h1 className="page-title">Configurações</h1>
+        <p className="page-subtitle">Parâmetros do sistema, escalões e regras de comissão.</p>
       </header>
 
       <div className="mb-6 flex flex-wrap gap-2">
         <button
           type="button"
-          className={`brand-pill border px-4 py-2 text-xs uppercase tracking-luxury ${
-            activeTab === 'config'
-              ? 'border-brand-gold bg-brand-gold/15 text-brand-gold'
-              : 'border-brand-light/30 text-brand-light/80 hover:border-brand-gold hover:text-brand-gold'
-          }`}
+          className={`btn ${activeTab === 'config' ? 'btn-primary' : 'btn-secondary'}`}
           onClick={() => setActiveTab('config')}
         >
           Configurações do Sistema
@@ -182,11 +178,7 @@ export default function AdminConfiguracoes() {
 
         <button
           type="button"
-          className={`brand-pill border px-4 py-2 text-xs uppercase tracking-luxury ${
-            activeTab === 'niveis'
-              ? 'border-brand-gold bg-brand-gold/15 text-brand-gold'
-              : 'border-brand-light/30 text-brand-light/80 hover:border-brand-gold hover:text-brand-gold'
-          }`}
+          className={`btn ${activeTab === 'niveis' ? 'btn-primary' : 'btn-secondary'}`}
           onClick={() => setActiveTab('niveis')}
         >
           Escalões e Comissões
@@ -194,19 +186,17 @@ export default function AdminConfiguracoes() {
       </div>
 
       {loadError ? <div className="error-devotion">Erro ao carregar dados. Tente novamente.</div> : null}
-      {actionError ? (
-        <p className="mb-6 rounded-pill border border-red-400/70 bg-red-500/10 px-4 py-2 text-sm text-red-200">{actionError}</p>
-      ) : null}
+      {actionError ? <div className="error-devotion">{actionError}</div> : null}
 
       {activeTab === 'config' ? (
-        <section className="brand-card overflow-x-auto p-4">
-          <table className="w-full min-w-[840px] border-collapse text-sm">
+        <section className="brand-table-wrap">
+          <table className="brand-table min-w-[840px]">
             <thead>
-              <tr className="border-b border-brand-light/20 text-left text-xs uppercase tracking-luxury text-brand-light/70">
-                <th className="px-3 py-2">Chave</th>
-                <th className="px-3 py-2">Descrição</th>
-                <th className="px-3 py-2">Valor</th>
-                <th className="px-3 py-2">Ação</th>
+              <tr>
+                <th>Chave</th>
+                <th>Descrição</th>
+                <th>Valor</th>
+                <th>Ação</th>
               </tr>
             </thead>
             <tbody>
@@ -216,13 +206,13 @@ export default function AdminConfiguracoes() {
                   const resolvedDescription =
                     config.description || (config.key === 'payment_iban' ? 'IBAN para transferências bancárias' : 'Sem descrição')
                   return (
-                    <tr key={config.key} className="border-b border-brand-light/10">
-                      <td className="px-3 py-3 font-mono text-xs text-brand-light">{config.key}</td>
-                      <td className="px-3 py-3 text-brand-light/85">{resolvedDescription}</td>
-                      <td className="px-3 py-3">
+                    <tr key={config.key}>
+                      <td className="font-mono text-xs text-brand-light">{config.key}</td>
+                      <td>{resolvedDescription}</td>
+                      <td>
                         <input
                           type="text"
-                          className="w-full border border-brand-light/30 bg-transparent px-3 py-2 text-sm text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+                          className="brand-input"
                           value={configDrafts[config.key] ?? ''}
                           onChange={(event) =>
                             setConfigDrafts((prev) => ({
@@ -232,11 +222,11 @@ export default function AdminConfiguracoes() {
                           }
                         />
                       </td>
-                      <td className="px-3 py-3">
+                      <td>
                         <div className="flex items-center gap-3">
                           <button
                             type="button"
-                            className="brand-pill border border-brand-gold/70 px-4 py-2 text-xs uppercase tracking-luxury text-brand-gold hover:bg-brand-gold/15 disabled:opacity-40"
+                            className="btn btn-secondary"
                             onClick={() => handleSaveConfig(config.key)}
                             disabled={saving === rowKey}
                           >
@@ -250,9 +240,7 @@ export default function AdminConfiguracoes() {
                 })
               ) : (
                 <tr>
-                  <td colSpan={4} className="px-3 py-6 text-center text-brand-light/70">
-                    Não existem configurações registadas.
-                  </td>
+                  <td colSpan={4}><div className="empty-devotion">Não existem configurações registadas.</div></td>
                 </tr>
               )}
             </tbody>
@@ -260,18 +248,20 @@ export default function AdminConfiguracoes() {
         </section>
       ) : (
         <div className="space-y-6">
-          <section className="brand-card overflow-x-auto p-4">
-            <h2 className="mb-4 text-2xl uppercase tracking-luxe text-brand-gold">Escalões</h2>
-            <table className="w-full min-w-[1120px] border-collapse text-sm">
+          <section className="brand-table-wrap">
+            <div className="px-6 pt-6">
+              <h2 className="page-title !text-[32px]">Escalões</h2>
+            </div>
+            <table className="brand-table min-w-[1120px]">
               <thead>
-                <tr className="border-b border-brand-light/20 text-left text-xs uppercase tracking-luxury text-brand-light/70">
-                  <th className="px-3 py-2">Nome</th>
-                  <th className="px-3 py-2">Nível</th>
-                  <th className="px-3 py-2">Vol. pessoal mín.</th>
-                  <th className="px-3 py-2">Diretos qualificados mín.</th>
-                  <th className="px-3 py-2">Vol. grupo mín.</th>
-                  <th className="px-3 py-2">Níveis desbloqueados</th>
-                  <th className="px-3 py-2">Ação</th>
+                <tr>
+                  <th>Nome</th>
+                  <th>Nível</th>
+                  <th>Vol. pessoal mín.</th>
+                  <th>Diretos qualificados mín.</th>
+                  <th>Vol. grupo mín.</th>
+                  <th>Níveis desbloqueados</th>
+                  <th>Ação</th>
                 </tr>
               </thead>
               <tbody>
@@ -281,11 +271,11 @@ export default function AdminConfiguracoes() {
                     const draft = rankDrafts[rank.id] || {}
 
                     return (
-                      <tr key={rank.id} className="border-b border-brand-light/10">
-                        <td className="px-3 py-3">
+                      <tr key={rank.id}>
+                        <td>
                           <input
                             type="text"
-                            className="w-full border border-brand-light/30 bg-transparent px-3 py-2 text-sm text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+                            className="brand-input"
                             value={draft.name ?? ''}
                             onChange={(event) =>
                               setRankDrafts((prev) => ({
@@ -298,10 +288,10 @@ export default function AdminConfiguracoes() {
                             }
                           />
                         </td>
-                        <td className="px-3 py-3">
+                        <td>
                           <input
                             type="number"
-                            className="w-full border border-brand-light/30 bg-transparent px-3 py-2 text-sm text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+                            className="brand-input"
                             value={draft.level ?? ''}
                             onChange={(event) =>
                               setRankDrafts((prev) => ({
@@ -314,11 +304,11 @@ export default function AdminConfiguracoes() {
                             }
                           />
                         </td>
-                        <td className="px-3 py-3">
+                        <td>
                           <input
                             type="number"
                             step="0.01"
-                            className="w-full border border-brand-light/30 bg-transparent px-3 py-2 text-sm text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+                            className="brand-input"
                             value={draft.min_personal_volume ?? ''}
                             onChange={(event) =>
                               setRankDrafts((prev) => ({
@@ -331,10 +321,10 @@ export default function AdminConfiguracoes() {
                             }
                           />
                         </td>
-                        <td className="px-3 py-3">
+                        <td>
                           <input
                             type="number"
-                            className="w-full border border-brand-light/30 bg-transparent px-3 py-2 text-sm text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+                            className="brand-input"
                             value={draft.min_qualified_directs ?? ''}
                             onChange={(event) =>
                               setRankDrafts((prev) => ({
@@ -347,11 +337,11 @@ export default function AdminConfiguracoes() {
                             }
                           />
                         </td>
-                        <td className="px-3 py-3">
+                        <td>
                           <input
                             type="number"
                             step="0.01"
-                            className="w-full border border-brand-light/30 bg-transparent px-3 py-2 text-sm text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+                            className="brand-input"
                             value={draft.min_group_volume ?? ''}
                             onChange={(event) =>
                               setRankDrafts((prev) => ({
@@ -364,10 +354,10 @@ export default function AdminConfiguracoes() {
                             }
                           />
                         </td>
-                        <td className="px-3 py-3">
+                        <td>
                           <input
                             type="number"
-                            className="w-full border border-brand-light/30 bg-transparent px-3 py-2 text-sm text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+                            className="brand-input"
                             value={draft.commission_levels_unlocked ?? ''}
                             onChange={(event) =>
                               setRankDrafts((prev) => ({
@@ -380,11 +370,11 @@ export default function AdminConfiguracoes() {
                             }
                           />
                         </td>
-                        <td className="px-3 py-3">
+                        <td>
                           <div className="flex items-center gap-3">
                             <button
                               type="button"
-                              className="brand-pill border border-brand-gold/70 px-4 py-2 text-xs uppercase tracking-luxury text-brand-gold hover:bg-brand-gold/15 disabled:opacity-40"
+                              className="btn btn-secondary"
                               onClick={() => handleSaveRank(rank.id)}
                               disabled={saving === rowKey}
                             >
@@ -398,26 +388,26 @@ export default function AdminConfiguracoes() {
                   })
                 ) : (
                   <tr>
-                    <td colSpan={7} className="px-3 py-6 text-center text-brand-light/70">
-                      Não existem escalões configurados.
-                    </td>
+                    <td colSpan={7}><div className="empty-devotion">Não existem escalões configurados.</div></td>
                   </tr>
                 )}
               </tbody>
             </table>
           </section>
 
-          <section className="brand-card overflow-x-auto p-4">
-            <h2 className="mb-4 text-2xl uppercase tracking-luxe text-brand-gold">Regras de Comissão</h2>
-            <table className="w-full min-w-[960px] border-collapse text-sm">
+          <section className="brand-table-wrap">
+            <div className="px-6 pt-6">
+              <h2 className="page-title !text-[32px]">Regras de Comissão</h2>
+            </div>
+            <table className="brand-table min-w-[960px]">
               <thead>
-                <tr className="border-b border-brand-light/20 text-left text-xs uppercase tracking-luxury text-brand-light/70">
-                  <th className="px-3 py-2">Escalão</th>
-                  <th className="px-3 py-2">Nível de rede</th>
-                  <th className="px-3 py-2">Tipo</th>
-                  <th className="px-3 py-2">Valor</th>
-                  <th className="px-3 py-2">Ativa</th>
-                  <th className="px-3 py-2">Ação</th>
+                <tr>
+                  <th>Escalão</th>
+                  <th>Nível de rede</th>
+                  <th>Tipo</th>
+                  <th>Valor</th>
+                  <th>Ativa</th>
+                  <th>Ação</th>
                 </tr>
               </thead>
               <tbody>
@@ -427,12 +417,12 @@ export default function AdminConfiguracoes() {
                     const draft = ruleDrafts[rule.id] || {}
 
                     return (
-                      <tr key={rule.id} className="border-b border-brand-light/10">
-                        <td className="px-3 py-3 font-semibold text-brand-light">{rule.rank_name}</td>
-                        <td className="px-3 py-3 text-brand-light/85">{rule.network_level}</td>
-                        <td className="px-3 py-3">
+                      <tr key={rule.id}>
+                        <td className="font-semibold text-brand-light">{rule.rank_name}</td>
+                        <td>{rule.network_level}</td>
+                        <td>
                           <select
-                            className="w-full border border-brand-light/30 bg-transparent px-3 py-2 text-sm text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+                            className="brand-select"
                             value={draft.commission_type ?? 'fixed'}
                             onChange={(event) =>
                               setRuleDrafts((prev) => ({
@@ -452,11 +442,11 @@ export default function AdminConfiguracoes() {
                             </option>
                           </select>
                         </td>
-                        <td className="px-3 py-3">
+                        <td>
                           <input
                             type="number"
                             step="0.01"
-                            className="w-full border border-brand-light/30 bg-transparent px-3 py-2 text-sm text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+                            className="brand-input"
                             value={draft.value ?? ''}
                             onChange={(event) =>
                               setRuleDrafts((prev) => ({
@@ -469,7 +459,7 @@ export default function AdminConfiguracoes() {
                             }
                           />
                         </td>
-                        <td className="px-3 py-3 text-brand-light/85">
+                        <td>
                           <label className="flex items-center gap-2">
                             <input
                               type="checkbox"
@@ -487,11 +477,11 @@ export default function AdminConfiguracoes() {
                             {draft.is_active ? 'Sim' : 'Não'}
                           </label>
                         </td>
-                        <td className="px-3 py-3">
+                        <td>
                           <div className="flex items-center gap-3">
                             <button
                               type="button"
-                              className="brand-pill border border-brand-gold/70 px-4 py-2 text-xs uppercase tracking-luxury text-brand-gold hover:bg-brand-gold/15 disabled:opacity-40"
+                              className="btn btn-secondary"
                               onClick={() => handleSaveRule(rule.id)}
                               disabled={saving === rowKey}
                             >
@@ -505,9 +495,7 @@ export default function AdminConfiguracoes() {
                   })
                 ) : (
                   <tr>
-                    <td colSpan={6} className="px-3 py-6 text-center text-brand-light/70">
-                      Não existem regras de comissão para apresentar.
-                    </td>
+                    <td colSpan={6}><div className="empty-devotion">Não existem regras de comissão para apresentar.</div></td>
                   </tr>
                 )}
               </tbody>

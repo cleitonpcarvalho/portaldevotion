@@ -1,5 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import {
+  BarChart2,
+  Home,
+  LogOut,
+  Network,
+  Package,
+  Settings,
+  ShoppingBag,
+  Users,
+} from 'lucide-react'
 import ProtectedRoute from './components/ProtectedRoute'
 import { apiClient } from './lib/api'
 import logoUrl from './assets/logo-devotion.webp'
@@ -11,11 +21,38 @@ import Catalogo from './pages/Catalogo'
 import Dashboard from './pages/Dashboard'
 import Encomendas from './pages/Encomendas'
 import Login from './pages/Login'
-import Perfil from './pages/Perfil'
 import Produtos from './pages/Produtos'
 import Rede from './pages/Rede'
 import Register from './pages/Register'
 import { SESSION_STORAGE_KEY, useSessionStore } from './stores/useSessionStore'
+
+function getInitials(name) {
+  const cleaned = String(name || '').trim()
+  if (!cleaned) {
+    return '??'
+  }
+
+  const parts = cleaned.split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+  }
+
+  return cleaned.slice(0, 2).toUpperCase()
+}
+
+function SidebarLink({ to, label, icon: Icon }) {
+  return (
+    <NavLink
+      to={to}
+      className={({ isActive }) =>
+        `sidebar-link ${isActive ? 'sidebar-link-active' : 'sidebar-link-idle'}`
+      }
+    >
+      <Icon size={18} className="sidebar-link-icon" />
+      <span>{label}</span>
+    </NavLink>
+  )
+}
 
 function AppContent() {
   const location = useLocation()
@@ -27,7 +64,7 @@ function AppContent() {
   const setHydrated = useSessionStore((state) => state.setHydrated)
   const setSession = useSessionStore((state) => state.setSession)
   const clearSession = useSessionStore((state) => state.clearSession)
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   useEffect(() => {
     try {
@@ -73,8 +110,14 @@ function AppContent() {
     }
   }, [accessToken, refreshToken, user, hasHydrated])
 
+  useEffect(() => {
+    setSidebarOpen(false)
+  }, [location.pathname])
+
   const isAuthenticated = Boolean(accessToken)
   const isAdmin = user?.role === 'admin'
+  const username = user?.username || 'Distribuidora'
+  const roleLabel = isAdmin ? 'ADMIN' : 'DISTRIBUIDORA'
 
   const handleLogout = async () => {
     try {
@@ -85,42 +128,35 @@ function AppContent() {
       // Encerrar sessão local mesmo em caso de falha no servidor.
     } finally {
       clearSession()
-      setMenuOpen(false)
+      setSidebarOpen(false)
       navigate('/login', { replace: true })
     }
   }
 
-  useEffect(() => {
-    setMenuOpen(false)
-  }, [location.pathname])
+  const adminLinks = useMemo(
+    () => [
+      { to: '/dashboard', label: 'Início', icon: Home },
+      { to: '/admin/produtos', label: 'Produtos Admin', icon: Package },
+      { to: '/encomendas', label: 'Encomendas', icon: ShoppingBag },
+      { to: '/rede', label: 'Gestão de Rede', icon: Network },
+      { to: '/admin/utilizadores', label: 'Utilizadores', icon: Users },
+      { to: '/admin/configuracoes', label: 'Configurações', icon: Settings },
+      { to: '/admin/dashboard', label: 'Painel Admin', icon: BarChart2 },
+    ],
+    [],
+  )
 
-  const adminLinks = [
-    { to: '/dashboard', label: 'Início' },
-    { to: '/admin/produtos', label: 'Produtos' },
-    { to: '/encomendas', label: 'Encomendas' },
-    { to: '/rede', label: 'Gestão de Rede' },
-    { to: '/admin/utilizadores', label: 'Utilizadores' },
-    { to: '/admin/configuracoes', label: 'Configurações' },
-    { to: '/admin/dashboard', label: 'Painel Admin' },
-    { to: '/perfil', label: 'O Meu Perfil' },
-  ]
-
-  const distribuidoraLinks = [
-    { to: '/dashboard', label: 'Início' },
-    { to: '/produtos', label: 'Produtos' },
-    { to: '/encomendas', label: 'Encomendas' },
-    { to: '/rede', label: 'A Minha Rede' },
-    { to: '/perfil', label: 'O Meu Perfil' },
-  ]
+  const distribuidoraLinks = useMemo(
+    () => [
+      { to: '/dashboard', label: 'Início', icon: Home },
+      { to: '/produtos', label: 'Produtos', icon: Package },
+      { to: '/encomendas', label: 'Encomendas', icon: ShoppingBag },
+      { to: '/rede', label: 'A Minha Rede', icon: Network },
+    ],
+    [],
+  )
 
   const links = isAdmin ? adminLinks : distribuidoraLinks
-
-  const navLinkClassName = ({ isActive }) =>
-    `brand-pill border px-4 py-2 text-xs uppercase tracking-luxury transition-all duration-500 ${
-      isActive
-        ? 'border-brand-gold bg-brand-gold/15 text-brand-gold'
-        : 'border-brand-light/35 text-brand-light/80 hover:border-brand-gold hover:text-brand-gold'
-    }`
 
   if (!hasHydrated) {
     return <div className="loading-devotion">A carregar...</div>
@@ -128,132 +164,127 @@ function AppContent() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-brand-light/20 bg-black/30">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-6 py-4">
-          <Link to={isAuthenticated ? '/dashboard' : '/catalogo'}>
-            <img src={logoUrl} alt="Portal Devotion" style={{ height: '48px', objectFit: 'contain' }} />
-          </Link>
-
+      {isAuthenticated ? (
+        <>
           <button
             type="button"
-            className="brand-pill border border-brand-light/35 px-3 py-2 text-xs uppercase tracking-luxury text-brand-light/80 hover:border-brand-gold hover:text-brand-gold md:hidden"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            aria-label="Alternar menu"
+            className="mobile-sidebar-toggle md:hidden"
+            onClick={() => setSidebarOpen((prev) => !prev)}
+            aria-label="Alternar menu lateral"
           >
-            Menu
+            {sidebarOpen ? '✕' : '☰'}
           </button>
 
-          {isAuthenticated ? (
-            <nav className={`${menuOpen ? 'flex' : 'hidden'} w-full flex-col gap-2 md:flex md:w-auto md:flex-row md:items-center`}>
-              {links.map((link) => (
-                <NavLink key={link.to} to={link.to} className={navLinkClassName}>
-                  {link.label}
-                </NavLink>
-              ))}
-              <button
-                type="button"
-                className="brand-pill border border-brand-gold/70 px-4 py-2 text-xs uppercase tracking-luxury text-brand-gold hover:bg-brand-gold/15"
-                onClick={handleLogout}
-              >
-                Terminar Sessão
-              </button>
-            </nav>
-          ) : (
-            <nav className={`${menuOpen ? 'flex' : 'hidden'} w-full flex-col gap-2 md:flex md:w-auto md:flex-row md:items-center`}>
-              <NavLink to="/catalogo" className={navLinkClassName}>
-                Catálogo
-              </NavLink>
-              <NavLink to="/login" className={navLinkClassName}>
-                Entrar
-              </NavLink>
-              <NavLink to="/registar" className={navLinkClassName}>
-                Registar
-              </NavLink>
-            </nav>
-          )}
-        </div>
-      </header>
+          {sidebarOpen ? <button type="button" className="mobile-backdrop md:hidden" onClick={() => setSidebarOpen(false)} /> : null}
 
-      <Routes>
-        <Route path="/" element={<Navigate to={isAuthenticated ? '/dashboard' : '/catalogo'} replace />} />
-        <Route path="/catalogo" element={<Catalogo />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/registar" element={<Register />} />
-        <Route path="/register" element={<Navigate to="/registar" replace />} />
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/perfil"
-          element={
-            <ProtectedRoute allowedRoles={['admin', 'distribuidora']}>
-              <Perfil />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/produtos"
-          element={
-            <ProtectedRoute allowedRoles={['admin', 'distribuidora']}>
-              <Produtos />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/encomendas"
-          element={
-            <ProtectedRoute allowedRoles={['admin', 'distribuidora']}>
-              <Encomendas />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/rede"
-          element={
-            <ProtectedRoute allowedRoles={['admin', 'distribuidora']}>
-              <Rede />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/produtos"
-          element={
-            <ProtectedRoute allowedRoles={['admin']}>
-              <AdminProdutos />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/dashboard"
-          element={
-            <ProtectedRoute allowedRoles={['admin']}>
-              <AdminDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/utilizadores"
-          element={
-            <ProtectedRoute allowedRoles={['admin']}>
-              <AdminUtilizadores />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/configuracoes"
-          element={
-            <ProtectedRoute allowedRoles={['admin']}>
-              <AdminConfiguracoes />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="*" element={<Navigate to={isAuthenticated ? '/dashboard' : '/catalogo'} replace />} />
-      </Routes>
+          <aside className={`app-sidebar ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}>
+            <div className="sidebar-logo-wrap">
+              <Link to="/dashboard" className="inline-flex justify-center">
+                <img src={logoUrl} alt="Portal Devotion" style={{ height: '56px', objectFit: 'contain' }} />
+              </Link>
+              <div className="section-divider" />
+            </div>
+
+            <nav className="sidebar-nav" aria-label="Navegação principal">
+              {links.map((link) => (
+                <SidebarLink key={`${link.to}-${link.label}`} to={link.to} label={link.label} icon={link.icon} />
+              ))}
+            </nav>
+
+            <div className="sidebar-bottom">
+              <div className="flex items-center gap-3">
+                <div className="avatar-circle">{getInitials(username)}</div>
+                <div>
+                  <p className="text-sm font-medium text-brand-light">{username}</p>
+                  <span className={isAdmin ? 'badge badge-admin' : 'badge badge-rank'}>{roleLabel}</span>
+                </div>
+              </div>
+
+              <button type="button" className="btn-secondary w-full" onClick={handleLogout}>
+                <LogOut size={18} />
+                <span>Terminar Sessão</span>
+              </button>
+            </div>
+          </aside>
+        </>
+      ) : null}
+
+      <div className={`${isAuthenticated ? 'md:ml-[240px]' : ''} min-h-screen`}>
+        <div className={`${isAuthenticated ? 'min-h-screen p-5 md:p-8' : 'min-h-screen'}`}>
+          <Routes>
+            <Route path="/" element={<Navigate to={isAuthenticated ? '/dashboard' : '/catalogo'} replace />} />
+            <Route path="/catalogo" element={<Catalogo />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/registar" element={<Register />} />
+            <Route path="/register" element={<Navigate to="/registar" replace />} />
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute>
+                  <Dashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/produtos"
+              element={
+                <ProtectedRoute allowedRoles={['admin', 'distribuidora']}>
+                  <Produtos />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/encomendas"
+              element={
+                <ProtectedRoute allowedRoles={['admin', 'distribuidora']}>
+                  <Encomendas />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/rede"
+              element={
+                <ProtectedRoute allowedRoles={['admin', 'distribuidora']}>
+                  <Rede />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/produtos"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminProdutos />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/utilizadores"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminUtilizadores />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/configuracoes"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminConfiguracoes />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<Navigate to={isAuthenticated ? '/dashboard' : '/catalogo'} replace />} />
+          </Routes>
+        </div>
+      </div>
     </div>
   )
 }

@@ -131,48 +131,42 @@ export default function AdminProdutos() {
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-7xl px-6 py-10 text-brand-light">
-      <header className="mb-8 border-b border-brand-light/20 pb-6">
-        <h1 className="font-heading text-3xl uppercase tracking-luxe text-brand-gold md:text-5xl">Produtos (Admin)</h1>
-        <p className="mt-2 text-sm text-brand-light/80">Criar, editar e gerir disponibilidade dos produtos da marca.</p>
+    <main className="page-shell">
+      <header className="page-header">
+        <h1 className="page-title">Gestão de Produtos</h1>
+        <p className="page-subtitle">Criar, editar e gerir disponibilidade dos produtos da marca.</p>
       </header>
 
       {loadError ? <div className="error-devotion">Erro ao carregar dados. Tente novamente.</div> : null}
-      {actionError ? (
-        <p className="mb-6 rounded-pill border border-red-400/70 bg-red-500/10 px-4 py-2 text-sm text-red-200">{actionError}</p>
-      ) : null}
-      {success ? (
-        <p className="mb-6 rounded-pill border border-emerald-400/70 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-200">{success}</p>
-      ) : null}
+      {actionError ? <div className="error-devotion">{actionError}</div> : null}
+      {success ? <p className="mb-5 text-sm text-emerald-300">{success}</p> : null}
 
-      <section className="mb-8 brand-card p-6">
-        <h2 className="mb-4 text-2xl uppercase tracking-luxe text-brand-gold">
-          {editingProductId ? 'Editar Produto' : 'Criar Produto'}
-        </h2>
+      <section className="mb-6 brand-card">
+        <h2 className="page-title !mb-4 !text-[34px]">{editingProductId ? 'Editar Produto' : 'Criar Produto'}</h2>
 
         <form className="grid gap-4 md:grid-cols-2" onSubmit={handleSubmit}>
-          <label className="block text-sm md:col-span-2">
-            <span className="mb-2 block text-brand-light/90">Nome</span>
+          <label className="md:col-span-2">
+            <span className="brand-label">Nome</span>
             <input
               type="text"
               required
               value={form.name}
               onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
-              className="w-full border border-brand-light/30 bg-black/20 px-4 py-3 text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+              className="brand-input"
             />
           </label>
 
-          <label className="block text-sm md:col-span-2">
-            <span className="mb-2 block text-brand-light/90">Descrição</span>
+          <label className="md:col-span-2">
+            <span className="brand-label">Descrição</span>
             <textarea
               value={form.description}
               onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
-              className="min-h-28 w-full border border-brand-light/30 bg-black/20 px-4 py-3 text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+              className="brand-textarea"
             />
           </label>
 
-          <label className="block text-sm">
-            <span className="mb-2 block text-brand-light/90">Preço Distribuidora (€)</span>
+          <label>
+            <span className="brand-label">Preço Distribuidora (€)</span>
             <input
               type="number"
               step="0.01"
@@ -180,12 +174,12 @@ export default function AdminProdutos() {
               required
               value={form.price_admin}
               onChange={(event) => setForm((prev) => ({ ...prev, price_admin: event.target.value }))}
-              className="w-full border border-brand-light/30 bg-black/20 px-4 py-3 text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+              className="brand-input"
             />
           </label>
 
-          <label className="block text-sm">
-            <span className="mb-2 block text-brand-light/90">Preço Catálogo (€)</span>
+          <label>
+            <span className="brand-label">Preço Catálogo (€)</span>
             <input
               type="number"
               step="0.01"
@@ -193,12 +187,12 @@ export default function AdminProdutos() {
               required
               value={form.price_catalog}
               onChange={(event) => setForm((prev) => ({ ...prev, price_catalog: event.target.value }))}
-              className="w-full border border-brand-light/30 bg-black/20 px-4 py-3 text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+              className="brand-input"
             />
           </label>
 
-          <label className="block text-sm">
-            <span className="mb-2 block text-brand-light/90">Pontos</span>
+          <label>
+            <span className="brand-label">Pontos</span>
             <input
               type="number"
               step="0.01"
@@ -206,12 +200,12 @@ export default function AdminProdutos() {
               required
               value={form.points}
               onChange={(event) => setForm((prev) => ({ ...prev, points: event.target.value }))}
-              className="w-full border border-brand-light/30 bg-black/20 px-4 py-3 text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+              className="brand-input"
             />
           </label>
 
-          <label className="block text-sm">
-            <span className="mb-2 block text-brand-light/90">Imagem</span>
+          <label>
+            <span className="brand-label">Imagem</span>
             <input
               type="file"
               accept="image/*"
@@ -221,7 +215,7 @@ export default function AdminProdutos() {
                   image: event.target.files?.[0] || null,
                 }))
               }
-              className="w-full border border-brand-light/30 bg-black/20 px-4 py-3 text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
+              className="brand-input"
             />
           </label>
 
@@ -235,85 +229,61 @@ export default function AdminProdutos() {
           </label>
 
           <div className="md:col-span-2 flex flex-wrap gap-3">
-            <button
-              type="submit"
-              className="brand-pill border border-brand-gold/80 bg-brand-gold/15 px-5 py-3 text-xs uppercase tracking-luxury text-brand-gold hover:bg-brand-gold/25 disabled:opacity-40"
-              disabled={saving}
-            >
+            <button type="submit" className="btn btn-primary" disabled={saving}>
               {saving ? 'A guardar...' : editingProductId ? 'Guardar Alterações' : 'Criar Produto'}
             </button>
 
-            <button
-              type="button"
-              className="brand-pill border border-brand-light/40 px-5 py-3 text-xs uppercase tracking-luxury text-brand-light/80 hover:border-brand-gold hover:text-brand-gold"
-              onClick={resetForm}
-              disabled={saving}
-            >
+            <button type="button" className="btn btn-secondary" onClick={resetForm} disabled={saving}>
               Cancelar
             </button>
           </div>
         </form>
       </section>
 
-      <section className="brand-card overflow-x-auto p-4">
-        <h2 className="mb-4 text-2xl uppercase tracking-luxe text-brand-gold">Lista de Produtos</h2>
-        <table className="w-full min-w-[980px] border-collapse text-sm">
+      <section className="brand-table-wrap">
+        <table className="brand-table min-w-[980px]">
           <thead>
-            <tr className="border-b border-brand-light/20 text-left text-xs uppercase tracking-luxury text-brand-light/70">
-              <th className="px-3 py-2">Imagem</th>
-              <th className="px-3 py-2">Nome</th>
-              <th className="px-3 py-2">Preço Distribuidora</th>
-              <th className="px-3 py-2">Preço Catálogo</th>
-              <th className="px-3 py-2">Pontos</th>
-              <th className="px-3 py-2">Estado</th>
-              <th className="px-3 py-2">Ações</th>
+            <tr>
+              <th>Imagem</th>
+              <th>Nome</th>
+              <th>Preço Distribuidora</th>
+              <th>Preço Catálogo</th>
+              <th>Pontos</th>
+              <th>Estado</th>
+              <th>Ações</th>
             </tr>
           </thead>
           <tbody>
             {sortedProducts.length ? (
               sortedProducts.map((product) => (
-                <tr key={product.id} className="border-b border-brand-light/10">
-                  <td className="px-3 py-3">
+                <tr key={product.id}>
+                  <td>
                     {product.image_url ? (
-                      <img src={product.image_url} alt={product.name} className="h-[60px] w-[60px] object-cover" />
+                      <img src={product.image_url} alt={product.name} className="h-[60px] w-[60px] rounded-sm object-cover" />
                     ) : (
-                      <div className="flex h-[60px] w-[60px] items-center justify-center border border-brand-light/20 text-[10px] text-brand-light/60">
+                      <div className="flex h-[60px] w-[60px] items-center justify-center rounded-sm border border-brand-light/20 text-[10px] text-brand-light/60">
                         SEM
                       </div>
                     )}
                   </td>
-                  <td className="px-3 py-3 font-semibold text-brand-light">{product.name}</td>
-                  <td className="px-3 py-3 text-brand-light/85">{formatEuro(product.price_admin)}</td>
-                  <td className="px-3 py-3 text-brand-light/85">{formatEuro(product.price_catalog)}</td>
-                  <td className="px-3 py-3 text-brand-light/85">{Number(product.points || 0).toFixed(2)}</td>
-                  <td className="px-3 py-3">
-                    <span
-                      className={`brand-pill border px-3 py-1 text-xs uppercase tracking-luxury ${
-                        product.is_active
-                          ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-200'
-                          : 'border-red-400/60 bg-red-500/10 text-red-200'
-                      }`}
-                    >
+                  <td className="font-semibold text-brand-light">{product.name}</td>
+                  <td>{formatEuro(product.price_admin)}</td>
+                  <td>{formatEuro(product.price_catalog)}</td>
+                  <td>{Number(product.points || 0).toFixed(2)}</td>
+                  <td>
+                    <span className={product.is_active ? 'badge badge-active' : 'badge badge-inactive'}>
                       {product.is_active ? 'Ativo' : 'Inativo'}
                     </span>
                   </td>
-                  <td className="px-3 py-3">
+                  <td>
                     <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        className="brand-pill border border-brand-gold/70 px-3 py-1 text-xs uppercase tracking-luxury text-brand-gold hover:bg-brand-gold/15"
-                        onClick={() => handleEdit(product)}
-                      >
+                      <button type="button" className="btn btn-secondary" onClick={() => handleEdit(product)}>
                         Editar
                       </button>
 
                       <button
                         type="button"
-                        className={`brand-pill border px-3 py-1 text-xs uppercase tracking-luxury ${
-                          product.is_active
-                            ? 'border-red-400/60 text-red-200 hover:bg-red-500/10'
-                            : 'border-emerald-400/60 text-emerald-200 hover:bg-emerald-500/10'
-                        }`}
+                        className={product.is_active ? 'btn btn-danger' : 'btn btn-secondary'}
                         onClick={() => handleToggleStatus(product)}
                       >
                         {product.is_active ? 'Desativar' : 'Ativar'}
@@ -324,8 +294,8 @@ export default function AdminProdutos() {
               ))
             ) : (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-brand-light/70">
-                  Não existem produtos registados.
+                <td colSpan={7}>
+                  <div className="empty-devotion">Não existem produtos registados.</div>
                 </td>
               </tr>
             )}

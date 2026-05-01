@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { apiClient } from '../lib/api'
 import { useSessionStore } from '../stores/useSessionStore'
 
@@ -8,54 +7,71 @@ function formatEuro(value) {
   return `€${number.toFixed(2)}`
 }
 
-function RoleBadge({ role }) {
-  const label = role === 'admin' ? 'Admin' : 'Distribuidora'
-  return (
-    <span className="brand-pill border border-brand-gold/60 bg-brand-gold/10 px-4 py-1 text-xs uppercase tracking-luxury text-brand-gold">
-      {label}
-    </span>
-  )
-}
-
 export default function Dashboard() {
   const user = useSessionStore((state) => state.user)
-  const profile = useSessionStore((state) => state.profile)
-  const setProfile = useSessionStore((state) => state.setProfile)
-  const [networkStats, setNetworkStats] = useState(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const setStoreProfile = useSessionStore((state) => state.setProfile)
+
+  const [profile, setProfile] = useState(null)
+  const [stats, setStats] = useState(null)
+  const [form, setForm] = useState({
+    email: '',
+    phone: '',
+    country: '',
+  })
+
+  const [isEditingProfile, setIsEditingProfile] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
   const [loadError, setLoadError] = useState(false)
+  const [actionError, setActionError] = useState('')
+  const [success, setSuccess] = useState('')
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     document.title = 'Portal Devotion | Início'
 
-    const fetchProfile = async () => {
+    const fetchDashboard = async () => {
       setLoadError(false)
       try {
-        const [meResponse, statsResponse] = await Promise.all([
+        const [profileResponse, statsResponse] = await Promise.all([
           apiClient.get('/auth/me/'),
           apiClient.get('/network/my-stats/'),
         ])
-        setProfile(meResponse.data)
-        setNetworkStats(statsResponse.data)
+
+        const profileData = profileResponse.data
+        const statsData = statsResponse.data
+
+        setProfile(profileData)
+        setStats(statsData)
+        setStoreProfile(profileData)
+
+        setForm({
+          email: profileData.user?.email || '',
+          phone: profileData.phone || '',
+          country: profileData.country || '',
+        })
       } catch {
         setLoadError(true)
       } finally {
-        setIsLoading(false)
+        setLoading(false)
       }
     }
 
-    fetchProfile()
-  }, [setProfile])
+    fetchDashboard()
+  }, [setStoreProfile])
+
+  const username = user?.username || profile?.user?.username || 'Distribuidora'
+  const isAdmin = (profile?.role || user?.role) === 'admin'
 
   const referralUrl = useMemo(() => {
     const code = profile?.referral_code
     if (!code) {
       return ''
     }
+
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
     return `${origin}/registar?ref=${code}`
-  }, [profile])
+  }, [profile?.referral_code])
 
   const handleCopyLink = async () => {
     if (!referralUrl) {
@@ -65,117 +81,193 @@ export default function Dashboard() {
     try {
       await navigator.clipboard.writeText(referralUrl)
       setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      setTimeout(() => setCopied(false), 1800)
     } catch {
-      setLoadError(true)
+      setActionError('Não foi possível copiar o link de convite.')
     }
   }
 
-  if (isLoading) {
+  const handleCancelEdit = () => {
+    setIsEditingProfile(false)
+    setActionError('')
+    setSuccess('')
+    setForm({
+      email: profile?.user?.email || '',
+      phone: profile?.phone || '',
+      country: profile?.country || '',
+    })
+  }
+
+  const handleSaveProfile = async (event) => {
+    event.preventDefault()
+    setSaving(true)
+    setActionError('')
+    setSuccess('')
+
+    try {
+      const { data } = await apiClient.put('/auth/profile/', {
+        email: form.email,
+        phone: form.phone,
+        country: form.country,
+      })
+
+      setProfile(data)
+      setStoreProfile(data)
+      setIsEditingProfile(false)
+      setSuccess('Dados actualizados com sucesso')
+    } catch (requestError) {
+      const detail = requestError.response?.data?.detail || 'Não foi possível atualizar os dados.'
+      setActionError(detail)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (loading) {
     return <div className="loading-devotion">A carregar...</div>
   }
 
+  const roleLabel = isAdmin ? 'ADMIN' : 'DISTRIBUIDORA'
+  const rankLabel = stats?.rank?.name || profile?.rank?.name || 'Sem Escalão'
+  const isActiveThisMonth = Boolean(stats?.is_active_this_month ?? profile?.is_active_this_month)
+
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-6 py-10 text-brand-light">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-brand-light/20 pb-6">
-        <div>
-          <h1 className="font-heading text-3xl uppercase tracking-luxe text-brand-gold md:text-5xl">Painel</h1>
-          <p className="mt-2 text-sm text-brand-light/80">Bem-vinda, {user?.username || profile?.user?.username}</p>
+    <main className="page-shell">
+      <header className="page-header">
+        <h1 className="page-title">Bem-vinda, {username}</h1>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className={isAdmin ? 'badge badge-admin' : 'badge badge-rank'}>{roleLabel}</span>
+          <span className="badge badge-rank">{rankLabel}</span>
         </div>
-        <RoleBadge role={profile?.role || user?.role} />
       </header>
 
       {loadError ? <div className="error-devotion">Erro ao carregar dados. Tente novamente.</div> : null}
+      {actionError ? <div className="error-devotion">{actionError}</div> : null}
+      {success ? <p className="mb-5 text-sm text-emerald-300">{success}</p> : null}
 
-      <section className="grid gap-6 md:grid-cols-2">
-        <article className="brand-card p-6 md:col-span-2">
-          <h2 className="mb-4 text-2xl uppercase tracking-luxe text-brand-gold">Navegação Rápida</h2>
-          <div className="flex flex-wrap gap-3">
-            <Link
-              to="/produtos"
-              className="brand-pill border border-brand-light/40 px-4 py-2 text-xs uppercase tracking-luxury hover:border-brand-gold hover:text-brand-gold"
-            >
-              Produtos
-            </Link>
-            <Link
-              to="/encomendas"
-              className="brand-pill border border-brand-light/40 px-4 py-2 text-xs uppercase tracking-luxury hover:border-brand-gold hover:text-brand-gold"
-            >
-              Encomendas
-            </Link>
-            <Link
-              to="/rede"
-              className="brand-pill border border-brand-light/40 px-4 py-2 text-xs uppercase tracking-luxury hover:border-brand-gold hover:text-brand-gold"
-            >
-              Rede
-            </Link>
-            <Link
-              to="/perfil"
-              className="brand-pill border border-brand-light/40 px-4 py-2 text-xs uppercase tracking-luxury hover:border-brand-gold hover:text-brand-gold"
-            >
-              O Meu Perfil
-            </Link>
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <article className="brand-card">
+          <p className="stats-label">Volume Pessoal Este Mês</p>
+          <p className="stats-number">{formatEuro(stats?.personal_volume ?? profile?.personal_volume_this_month)}</p>
+        </article>
+
+        <article className="brand-card">
+          <p className="stats-label">Volume de Grupo Este Mês</p>
+          <p className="stats-number">{formatEuro(stats?.group_volume ?? profile?.group_volume_this_month)}</p>
+        </article>
+
+        <article className="brand-card">
+          <p className="stats-label">Diretos Qualificados</p>
+          <p className="stats-number">{stats?.qualified_directs ?? profile?.qualified_directs_this_month ?? 0}</p>
+        </article>
+
+        <article className="brand-card">
+          <p className="stats-label">Estado de Atividade</p>
+          <div className="mt-3">
+            <span className={isActiveThisMonth ? 'badge badge-active' : 'badge badge-inactive'}>
+              {isActiveThisMonth ? 'Ativo' : 'Inativo'}
+            </span>
           </div>
         </article>
 
-        <article className="brand-card p-6">
-          <h2 className="mb-4 text-2xl uppercase tracking-luxe text-brand-gold">Conta</h2>
-          <div className="space-y-2 text-sm">
-            <p>
-              <span className="text-brand-light/70">Nome de utilizador:</span> {profile?.user?.username}
-            </p>
-            <p>
-              <span className="text-brand-light/70">Email:</span> {profile?.user?.email || 'Não definido'}
-            </p>
-            <p>
-              <span className="text-brand-light/70">Código de referência:</span> {profile?.referral_code}
-            </p>
-            <p>
-              <span className="text-brand-light/70">Escalão:</span> {profile?.rank?.name || 'Sem escalão'}
-            </p>
-          </div>
+        <article className="brand-card md:col-span-2 xl:col-span-1">
+          <p className="stats-label">Comissões Este Mês</p>
+          <p className="stats-number">{formatEuro(stats?.total_commissions_this_month)}</p>
         </article>
+      </section>
 
-        <article className="brand-card p-6">
-          <h2 className="mb-4 text-2xl uppercase tracking-luxe text-brand-gold">Indicadores Mensais</h2>
-          <div className="space-y-2 text-sm">
-            <p>
-              <span className="text-brand-light/70">Volume pessoal:</span>{' '}
-              {formatEuro(networkStats?.personal_volume ?? profile?.personal_volume_this_month)}
-            </p>
-            <p>
-              <span className="text-brand-light/70">Volume de grupo:</span>{' '}
-              {formatEuro(networkStats?.group_volume ?? profile?.group_volume_this_month)}
-            </p>
-            <p>
-              <span className="text-brand-light/70">Diretos qualificados:</span>{' '}
-              {networkStats?.qualified_directs ?? profile?.qualified_directs_this_month}
-            </p>
-            <p>
-              <span className="text-brand-light/70">Estado de atividade:</span>{' '}
-              {(networkStats?.is_active_this_month ?? profile?.is_active_this_month) ? 'Ativa este mês' : 'Inativa este mês'}
-            </p>
-            <p>
-              <span className="text-brand-light/70">Comissões este mês:</span>{' '}
-              {formatEuro(networkStats?.total_commissions_this_month)}
-            </p>
-          </div>
-        </article>
+      <div className="my-8 section-divider" />
 
-        <article className="brand-card border-brand-gold/60 p-6 md:col-span-2">
-          <h2 className="mb-3 text-2xl uppercase tracking-luxe text-brand-gold">Partilhar Link de Convite</h2>
-          <div className="rounded-none border border-brand-gold/40 bg-black/20 px-4 py-3 font-mono text-xs text-brand-light/90">
-            {referralUrl || 'Link indisponível'}
+      <section className="brand-card">
+        <h2 className="page-title !text-[34px]">Partilhar Link de Convite</h2>
+        <p className="page-subtitle">Use este link para convidar novas distribuidoras para a sua rede.</p>
+        <div className="mt-4 border border-[color:var(--color-border-gold-soft)] bg-[oklch(0.1_0_0)] px-4 py-3 font-mono text-xs text-brand-light">
+          {referralUrl || 'Link indisponível'}
+        </div>
+        <button type="button" className="btn btn-secondary mt-4" onClick={handleCopyLink} disabled={!referralUrl}>
+          {copied ? 'Copiado!' : 'Copiar Link'}
+        </button>
+      </section>
+
+      <div className="my-8 section-divider" />
+
+      <section className="brand-card">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="page-title !text-[34px]">Os Meus Dados</h2>
+          {!isEditingProfile ? (
+            <button type="button" className="btn btn-secondary" onClick={() => setIsEditingProfile(true)}>
+              Editar Dados
+            </button>
+          ) : null}
+        </div>
+
+        {!isEditingProfile ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <p className="brand-label">Email</p>
+              <p>{profile?.user?.email || 'Não definido'}</p>
+            </div>
+            <div>
+              <p className="brand-label">Telefone</p>
+              <p>{profile?.phone || 'Não definido'}</p>
+            </div>
+            <div>
+              <p className="brand-label">País</p>
+              <p>{profile?.country || 'Não definido'}</p>
+            </div>
+            <div>
+              <p className="brand-label">Código de referência</p>
+              <p>{profile?.referral_code || '-'}</p>
+            </div>
           </div>
-          <button
-            type="button"
-            className="brand-pill mt-4 border border-brand-gold/70 px-4 py-2 text-xs uppercase tracking-luxury text-brand-gold hover:bg-brand-gold/15"
-            onClick={handleCopyLink}
-            disabled={!referralUrl}
-          >
-            {copied ? 'Copiado!' : 'Copiar Link'}
-          </button>
-        </article>
+        ) : (
+          <form className="grid gap-4 md:grid-cols-2" onSubmit={handleSaveProfile}>
+            <label>
+              <span className="brand-label">Email</span>
+              <input
+                type="email"
+                className="brand-input"
+                value={form.email}
+                onChange={(event) => setForm((prev) => ({ ...prev, email: event.target.value }))}
+                required
+              />
+            </label>
+
+            <label>
+              <span className="brand-label">Telefone</span>
+              <input
+                type="text"
+                className="brand-input"
+                value={form.phone}
+                onChange={(event) => setForm((prev) => ({ ...prev, phone: event.target.value }))}
+              />
+            </label>
+
+            <label className="md:col-span-2">
+              <span className="brand-label">País</span>
+              <input
+                type="text"
+                className="brand-input"
+                value={form.country}
+                onChange={(event) => setForm((prev) => ({ ...prev, country: event.target.value }))}
+              />
+            </label>
+
+            <label className="md:col-span-2">
+              <span className="brand-label">Código de referência (somente leitura)</span>
+              <input type="text" className="brand-input" value={profile?.referral_code || ''} readOnly />
+            </label>
+
+            <div className="md:col-span-2 flex flex-wrap gap-3">
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? 'A guardar...' : 'Guardar'}
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={handleCancelEdit} disabled={saving}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
       </section>
     </main>
   )

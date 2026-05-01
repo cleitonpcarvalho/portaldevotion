@@ -79,63 +79,38 @@ export default function Register() {
           <img src={logoUrl} alt="Portal Devotion" style={{ height: '64px', objectFit: 'contain' }} />
         </div>
 
-        <section className="brand-card w-full p-8">
-          <h1 className="mb-2 text-center font-heading text-3xl uppercase tracking-luxe text-brand-gold">Registo</h1>
+        <section className="brand-card w-full">
+          <h1 className="page-title !mb-2 !text-center !text-[40px]">Registo</h1>
           <p className="mb-8 text-center text-sm text-brand-light/80">Crie a sua conta de distribuidora</p>
 
           {hasReferralFromQuery ? (
-            <p className="mb-5 rounded-none border border-brand-gold/50 bg-brand-gold/10 px-4 py-2 text-center text-xs uppercase tracking-luxury text-brand-gold">
+            <p className="mb-5 border border-[color:var(--color-border-gold-soft)] bg-brand-gold/10 px-4 py-2 text-center text-xs uppercase tracking-[1.5px] text-brand-gold">
               Está a ser convidada por uma distribuidora Devotion
             </p>
           ) : null}
 
-          {error ? (
-            <p className="mb-5 rounded-pill border border-red-400/70 bg-red-500/10 px-4 py-2 text-center text-sm text-red-200">{error}</p>
-          ) : null}
+          {error ? <div className="error-devotion">{error}</div> : null}
 
           <form className="space-y-5" onSubmit={handleSubmit}>
             <label className="block text-sm">
-              <span className="mb-2 block text-brand-light/90">Nome de utilizador</span>
-              <input
-                className="w-full rounded-none border border-brand-light/30 bg-black/20 px-4 py-3 text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
-                type="text"
-                name="username"
-                value={formData.username}
-                onChange={handleChange}
-                required
-              />
+              <span className="brand-label">Nome de utilizador</span>
+              <input className="brand-input" type="text" name="username" value={formData.username} onChange={handleChange} required />
             </label>
 
             <label className="block text-sm">
-              <span className="mb-2 block text-brand-light/90">Email</span>
-              <input
-                className="w-full rounded-none border border-brand-light/30 bg-black/20 px-4 py-3 text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                required
-              />
+              <span className="brand-label">Email</span>
+              <input className="brand-input" type="email" name="email" value={formData.email} onChange={handleChange} required />
             </label>
 
             <label className="block text-sm">
-              <span className="mb-2 block text-brand-light/90">Palavra-passe</span>
-              <input
-                className="w-full rounded-none border border-brand-light/30 bg-black/20 px-4 py-3 text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold"
-                type="password"
-                name="password"
-                value={formData.password}
-                onChange={handleChange}
-                required
-              />
+              <span className="brand-label">Palavra-passe</span>
+              <input className="brand-input" type="password" name="password" value={formData.password} onChange={handleChange} required />
             </label>
 
             <label className="block text-sm">
-              <span className="mb-2 block text-brand-light/90">Código de convite (opcional)</span>
+              <span className="brand-label">Código de convite (opcional)</span>
               <input
-                className={`w-full rounded-none border border-brand-light/30 bg-black/20 px-4 py-3 text-brand-light outline-none transition-all duration-500 ease-brand focus:border-brand-gold ${
-                  hasReferralFromQuery ? 'cursor-not-allowed opacity-80' : ''
-                }`}
+                className={`brand-input ${hasReferralFromQuery ? 'cursor-not-allowed opacity-80' : ''}`}
                 type="text"
                 name="referral_code"
                 value={formData.referral_code}
@@ -145,11 +120,7 @@ export default function Register() {
               />
             </label>
 
-            <button
-              type="submit"
-              className="brand-pill w-full border border-brand-gold bg-brand-gold/15 px-5 py-3 text-sm font-semibold uppercase tracking-luxury text-brand-gold hover:bg-brand-gold/25 disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={isLoading}
-            >
+            <button type="submit" className="btn btn-primary w-full" disabled={isLoading}>
               {isLoading ? 'A registar...' : 'Criar conta'}
             </button>
           </form>

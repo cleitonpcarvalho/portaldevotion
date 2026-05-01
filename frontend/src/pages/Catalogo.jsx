@@ -8,7 +8,7 @@ function formatEuro(value) {
 
 function ProductCard({ product, onOpen }) {
   return (
-    <article className="brand-card overflow-hidden">
+    <article className="brand-card overflow-hidden !p-0">
       <div className="h-[200px] w-full bg-black/20">
         {product.image_url ? (
           <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" />
@@ -30,13 +30,9 @@ function ProductCard({ product, onOpen }) {
         )}
       </div>
       <div className="p-5">
-        <h3 className="mb-2 text-xl uppercase tracking-luxury text-brand-gold">{product.name}</h3>
+        <h3 className="page-title !mb-2 !text-[26px]">{product.name}</h3>
         <p className="mb-4 text-lg font-semibold text-brand-light">{formatEuro(product.price_catalog)}</p>
-        <button
-          type="button"
-          className="brand-pill border border-brand-gold/70 px-4 py-2 text-xs uppercase tracking-luxury text-brand-gold hover:bg-brand-gold/15"
-          onClick={() => onOpen(product)}
-        >
+        <button type="button" className="btn btn-secondary" onClick={() => onOpen(product)}>
           Saber Mais
         </button>
       </div>
@@ -56,7 +52,7 @@ export default function Catalogo() {
     const loadProducts = async () => {
       try {
         const { data } = await apiClient.get('/products/')
-        setProducts(data)
+        setProducts(Array.isArray(data) ? data : [])
       } catch {
         setLoadError(true)
       } finally {
@@ -72,10 +68,10 @@ export default function Catalogo() {
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-6xl px-6 py-10 text-brand-light">
-      <header className="mb-8 border-b border-brand-light/20 pb-6">
-        <h1 className="font-heading text-3xl uppercase tracking-luxe text-brand-gold md:text-5xl">Catálogo</h1>
-        <p className="mt-2 text-sm text-brand-light/80">Descubra os produtos disponíveis.</p>
+    <main className="page-shell px-6 py-10">
+      <header className="page-header">
+        <h1 className="page-title">Catálogo</h1>
+        <p className="page-subtitle">Descubra os produtos disponíveis.</p>
       </header>
 
       {loadError ? <div className="error-devotion">Erro ao carregar dados. Tente novamente.</div> : null}
@@ -89,16 +85,12 @@ export default function Catalogo() {
       </section>
 
       {selectedProduct ? (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/70 px-4">
-          <div className="brand-card w-full max-w-lg p-6">
-            <h2 className="mb-3 text-2xl uppercase tracking-luxe text-brand-gold">{selectedProduct.name}</h2>
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 px-4">
+          <div className="brand-card w-full max-w-lg">
+            <h2 className="page-title !mb-3 !text-[32px]">{selectedProduct.name}</h2>
             <p className="mb-2 text-sm text-brand-light/80">{formatEuro(selectedProduct.price_catalog)}</p>
             <p className="text-sm text-brand-light/85">{selectedProduct.description || 'Descrição indisponível.'}</p>
-            <button
-              type="button"
-              className="brand-pill mt-5 border border-brand-gold px-4 py-2 text-xs uppercase tracking-luxury text-brand-gold hover:bg-brand-gold/15"
-              onClick={() => setSelectedProduct(null)}
-            >
+            <button type="button" className="btn btn-secondary mt-5" onClick={() => setSelectedProduct(null)}>
               Fechar
             </button>
           </div>
