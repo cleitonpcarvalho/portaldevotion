@@ -10,6 +10,32 @@ function hasValidImageUrl(imageUrl) {
   return typeof imageUrl === 'string' && imageUrl.trim().toLowerCase().startsWith('http')
 }
 
+function extractApiError(error, fallbackMessage) {
+  const data = error?.response?.data
+  if (!data) {
+    return fallbackMessage
+  }
+
+  if (typeof data.detail === 'string' && data.detail.trim()) {
+    return data.detail
+  }
+
+  if (data.errors && typeof data.errors === 'object') {
+    const firstEntry = Object.entries(data.errors)[0]
+    if (firstEntry) {
+      const [field, fieldErrors] = firstEntry
+      if (Array.isArray(fieldErrors) && fieldErrors[0]) {
+        return `${field}: ${fieldErrors[0]}`
+      }
+      if (typeof fieldErrors === 'string' && fieldErrors.trim()) {
+        return `${field}: ${fieldErrors}`
+      }
+    }
+  }
+
+  return fallbackMessage
+}
+
 const initialForm = {
   name: '',
   description: '',
@@ -26,6 +52,7 @@ export default function AdminProdutos() {
   const [editingProductId, setEditingProductId] = useState(null)
   const [existingImagePreview, setExistingImagePreview] = useState('')
   const [selectedImagePreview, setSelectedImagePreview] = useState('')
+  const [productPendingDelete, setProductPendingDelete] = useState(null)
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -122,12 +149,13 @@ export default function AdminProdutos() {
     setSuccess('')
 
     try {
+      const resolvedPoints = String(form.points || '').trim() || String(form.price_admin || '').trim()
       const payload = new FormData()
       payload.append('name', form.name)
       payload.append('description', form.description)
       payload.append('price_admin', form.price_admin)
       payload.append('price_catalog', form.price_catalog)
-      payload.append('points', form.points)
+      payload.append('points', resolvedPoints)
       payload.append('is_active', String(form.is_active))
       if (form.image) {
         payload.append('image', form.image)
@@ -142,8 +170,8 @@ export default function AdminProdutos() {
       await refreshProducts()
       setSuccess('Produto guardado com sucesso')
       resetForm()
-    } catch {
-      setActionError('Não foi possível guardar o produto.')
+    } catch (requestError) {
+      setActionError(extractApiError(requestError, 'Não foi possível guardar o produto.'))
     } finally {
       setSaving(false)
     }
@@ -154,16 +182,34 @@ export default function AdminProdutos() {
     setSuccess('')
 
     try {
-      if (product.is_active) {
-        await apiClient.delete(`/products/${product.id}/`)
-      } else {
-        const payload = new FormData()
-        payload.append('is_active', 'true')
-        await apiClient.put(`/products/${product.id}/`, payload)
-      }
+      const payload = new FormData()
+      payload.append('is_active', String(!product.is_active))
+      await apiClient.put(`/products/${product.id}/`, payload)
       await refreshProducts()
-    } catch {
-      setActionError('Não foi possível atualizar o estado do produto.')
+      setSuccess(product.is_active ? 'Produto ocultado com sucesso' : 'Produto visível para distribuidoras')
+    } catch (requestError) {
+      setActionError(extractApiError(requestError, 'Não foi possível atualizar o estado do produto.'))
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!productPendingDelete) {
+      return
+    }
+
+    setActionError('')
+    setSuccess('')
+
+    try {
+      await apiClient.delete(`/products/${productPendingDelete.id}/`)
+      setProductPendingDelete(null)
+      await refreshProducts()
+      setSuccess('Produto eliminado')
+      if (editingProductId === productPendingDelete.id) {
+        resetForm()
+      }
+    } catch (requestError) {
+      setActionError(extractApiError(requestError, 'Não foi possível eliminar o produto.'))
     }
   }
 
@@ -240,11 +286,13 @@ export default function AdminProdutos() {
               type="number"
               step="0.01"
               min="0"
-              required
               value={form.points}
               onChange={(event) => setForm((prev) => ({ ...prev, points: event.target.value }))}
               className="brand-input"
             />
+            <p className="mt-1 text-xs text-brand-light/70">
+              Se deixar vazio, será usado o valor de preço distribuidora.
+            </p>
           </label>
 
           <label>
@@ -274,8 +322,12 @@ export default function AdminProdutos() {
               checked={form.is_active}
               onChange={(event) => setForm((prev) => ({ ...prev, is_active: event.target.checked }))}
             />
-            Produto ativo
+            Visível para distribuidoras
           </label>
+
+          <p className="md:col-span-2 text-xs text-brand-light/70">
+            Produtos visíveis aparecem na área de produtos das distribuidoras.
+          </p>
 
           <div className="md:col-span-2 flex flex-wrap gap-3">
             <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -298,7 +350,7 @@ export default function AdminProdutos() {
               <th>Preço Distribuidora</th>
               <th>Preço Catálogo</th>
               <th>Pontos</th>
-              <th>Estado</th>
+              <th>Visível</th>
               <th>Ações</th>
             </tr>
           </thead>
@@ -321,7 +373,7 @@ export default function AdminProdutos() {
                   <td>{Number(product.points || 0).toFixed(2)}</td>
                   <td>
                     <span className={product.is_active ? 'badge badge-active' : 'badge badge-inactive'}>
-                      {product.is_active ? 'Ativo' : 'Inativo'}
+                      {product.is_active ? 'Visível' : 'Oculto'}
                     </span>
                   </td>
                   <td>
@@ -335,7 +387,11 @@ export default function AdminProdutos() {
                         className={product.is_active ? 'btn btn-danger' : 'btn btn-secondary'}
                         onClick={() => handleToggleStatus(product)}
                       >
-                        {product.is_active ? 'Desativar' : 'Ativar'}
+                        {product.is_active ? 'Ocultar' : 'Mostrar'}
+                      </button>
+
+                      <button type="button" className="btn btn-danger" onClick={() => setProductPendingDelete(product)}>
+                        Eliminar
                       </button>
                     </div>
                   </td>
@@ -351,6 +407,27 @@ export default function AdminProdutos() {
           </tbody>
         </table>
       </section>
+
+      {productPendingDelete ? (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 px-4">
+          <div className="brand-card w-full max-w-xl">
+            <h2 className="page-title !mb-3 !text-[32px]">Eliminar Produto</h2>
+            <p className="text-sm text-brand-light/85">
+              Tem a certeza que quer eliminar este produto? Esta acção não pode ser revertida.
+            </p>
+            <p className="mt-3 text-brand-gold">{productPendingDelete.name}</p>
+
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button type="button" className="btn btn-secondary" onClick={() => setProductPendingDelete(null)}>
+                Cancelar
+              </button>
+              <button type="button" className="btn btn-danger" onClick={handleConfirmDelete}>
+                Eliminar
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   )
 }

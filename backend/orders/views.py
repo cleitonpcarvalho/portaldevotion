@@ -1,7 +1,6 @@
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
-from django.db.models import Sum
 from django.utils import timezone
 from rest_framework import permissions, status
 from rest_framework.response import Response
@@ -228,15 +227,15 @@ class OrderConfirmView(APIView):
 
             ancestor.save(update_fields=ancestor_update_fields)
 
-        created_entries = calculate_commissions(order)
-        total_commissions_distributed = (
-            _to_money_decimal(
-                sum((entry.amount_earned for entry in created_entries), start=Decimal("0.00"))
-            )
-            if created_entries
-            else _to_money_decimal(
-                CommissionEntry.objects.filter(order=order).aggregate(total=Sum("amount_earned")).get("total")
-            )
+        calculate_commissions(order)
+        commission_entries = list(
+            CommissionEntry.objects.filter(order=order)
+            .select_related("beneficiary__user")
+            .order_by("network_level", "created_at")
+        )
+
+        total_commissions_distributed = _to_money_decimal(
+            sum((entry.amount_earned for entry in commission_entries), start=Decimal("0.00"))
         )
         total_order_value = _to_money_decimal(order.total_amount)
         company_revenue = _to_money_decimal(total_order_value - total_commissions_distributed)
@@ -255,7 +254,7 @@ class OrderConfirmView(APIView):
                             "network_level": entry.network_level,
                             "amount": _to_money_decimal(entry.amount_earned),
                         }
-                        for entry in created_entries
+                        for entry in commission_entries
                     ],
                 },
             },

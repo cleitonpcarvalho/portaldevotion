@@ -109,21 +109,17 @@ export default function Encomendas() {
     try {
       const { data } = await apiClient.post(`/orders/${orderCode}/confirm/`)
 
-      if (data?.financial_summary) {
-        setConfirmationSummary({
-          orderCode: data.order_code || orderCode,
-          totalOrderValue: data.financial_summary.total_order_value,
-          totalCommissionsDistributed: data.financial_summary.total_commissions_distributed,
-          companyRevenue: data.financial_summary.company_revenue,
-          commissionsBreakdown: Array.isArray(data.financial_summary.commissions_breakdown)
-            ? data.financial_summary.commissions_breakdown
-            : [],
-        })
-      } else {
-        await Promise.all([loadOrders(), refreshOrderDetailIfExpanded(orderCode)])
-      }
-    } catch {
-      setActionError('Não foi possível confirmar a encomenda.')
+      const summary = data?.financial_summary || {}
+      setConfirmationSummary({
+        orderCode: data?.order_code || orderCode,
+        totalOrderValue: summary.total_order_value ?? 0,
+        totalCommissionsDistributed: summary.total_commissions_distributed ?? 0,
+        companyRevenue: summary.company_revenue ?? 0,
+        commissionsBreakdown: Array.isArray(summary.commissions_breakdown) ? summary.commissions_breakdown : [],
+      })
+    } catch (requestError) {
+      const detail = requestError.response?.data?.detail || 'Não foi possível confirmar a encomenda.'
+      setActionError(detail)
     }
   }
 
@@ -325,7 +321,7 @@ export default function Encomendas() {
                   ) : (
                     <tr>
                       <td colSpan={3}>
-                        <div className="empty-devotion">Sem comissões distribuídas para esta encomenda.</div>
+                        <div className="empty-devotion">Nenhuma comissão distribuída — sem rede activa</div>
                       </td>
                     </tr>
                   )}

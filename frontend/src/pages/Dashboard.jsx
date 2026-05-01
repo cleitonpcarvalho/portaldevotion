@@ -82,6 +82,24 @@ export default function Dashboard() {
   }, [setStoreProfile])
 
   useEffect(() => {
+    const refreshStats = async () => {
+      try {
+        const { data } = await apiClient.get('/network/my-stats/')
+        setStats(data)
+      } catch {
+        // Manter último valor visível para não piscar o dashboard.
+      }
+    }
+
+    const onWindowFocus = () => {
+      refreshStats()
+    }
+
+    window.addEventListener('focus', onWindowFocus)
+    return () => window.removeEventListener('focus', onWindowFocus)
+  }, [])
+
+  useEffect(() => {
     return () => {
       if (avatarPreviewUrl.startsWith('blob:')) {
         URL.revokeObjectURL(avatarPreviewUrl)
@@ -238,17 +256,17 @@ export default function Dashboard() {
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <article className="brand-card">
           <p className="stats-label">Volume Pessoal Este Mês</p>
-          <p className="stats-number">{formatEuro(stats?.personal_volume ?? profile?.personal_volume_this_month)}</p>
+          <p className="stats-number">{formatEuro(stats?.personal_volume_this_month ?? profile?.personal_volume_this_month)}</p>
         </article>
 
         <article className="brand-card">
           <p className="stats-label">Volume de Grupo Este Mês</p>
-          <p className="stats-number">{formatEuro(stats?.group_volume ?? profile?.group_volume_this_month)}</p>
+          <p className="stats-number">{formatEuro(stats?.group_volume_this_month ?? profile?.group_volume_this_month)}</p>
         </article>
 
         <article className="brand-card">
           <p className="stats-label">Diretos Qualificados</p>
-          <p className="stats-number">{stats?.qualified_directs ?? profile?.qualified_directs_this_month ?? 0}</p>
+          <p className="stats-number">{stats?.qualified_directs_this_month ?? profile?.qualified_directs_this_month ?? 0}</p>
         </article>
 
         <article className="brand-card">

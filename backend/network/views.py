@@ -74,6 +74,21 @@ class MyTreeView(APIView):
     def get(self, request):
         profile = request.user.profile
         max_depth = _get_config_int("max_network_depth", 5)
+        if profile.role == UserProfile.ROLE_ADMIN:
+            root_profiles = (
+                UserProfile.objects.select_related("user", "rank")
+                .filter(sponsor__isnull=True)
+                .order_by("created_at")
+            )
+            roots = [_build_tree_node(root, max_depth=max_depth, request=request) for root in root_profiles]
+            return Response(
+                {
+                    "scope": "company",
+                    "roots": roots,
+                },
+                status=status.HTTP_200_OK,
+            )
+
         tree = _build_tree_node(profile, max_depth=max_depth, request=request)
         return Response(tree, status=status.HTTP_200_OK)
 
@@ -82,7 +97,20 @@ class MyStatsView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        profile = request.user.profile
+        profile = (
+            UserProfile.objects.select_related("rank")
+            .only(
+                "id",
+                "rank__id",
+                "rank__name",
+                "rank__level",
+                "personal_volume_this_month",
+                "group_volume_this_month",
+                "qualified_directs_this_month",
+                "is_active_this_month",
+            )
+            .get(pk=request.user.profile.pk)
+        )
         current_rank = profile.rank
 
         if current_rank:
@@ -105,6 +133,9 @@ class MyStatsView(APIView):
             }
             if current_rank
             else None,
+            "personal_volume_this_month": profile.personal_volume_this_month,
+            "group_volume_this_month": profile.group_volume_this_month,
+            "qualified_directs_this_month": profile.qualified_directs_this_month,
             "personal_volume": profile.personal_volume_this_month,
             "group_volume": profile.group_volume_this_month,
             "qualified_directs": profile.qualified_directs_this_month,

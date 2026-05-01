@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { apiClient } from '../lib/api'
 
 function formatEuro(value) {
@@ -137,6 +138,7 @@ function TreeNode({ node, depth = 0 }) {
 }
 
 export default function Rede() {
+  const navigate = useNavigate()
   const [tree, setTree] = useState(null)
   const [stats, setStats] = useState(null)
   const [profile, setProfile] = useState(null)
@@ -145,7 +147,7 @@ export default function Rede() {
   const [loadError, setLoadError] = useState(false)
 
   useEffect(() => {
-    document.title = 'Portal Devotion | A Minha Rede'
+    document.title = 'Portal Devotion | Rede'
 
     const loadData = async () => {
       setLoadError(false)
@@ -178,6 +180,9 @@ export default function Rede() {
     return Number(currentMonthGroup?.total || 0)
   }, [commissions])
 
+  const isAdmin = profile?.role === 'admin'
+  const roots = Array.isArray(tree?.roots) ? tree.roots : []
+
   if (loading) {
     return <div className="loading-devotion">A carregar...</div>
   }
@@ -185,7 +190,10 @@ export default function Rede() {
   return (
     <main className="page-shell">
       <header className="page-header">
-        <h1 className="page-title">A Minha Rede</h1>
+        <button type="button" className="btn btn-secondary mb-4" onClick={() => navigate(-1)}>
+          Voltar
+        </button>
+        <h1 className="page-title">{isAdmin ? 'Rede Completa da Empresa' : 'A Minha Rede'}</h1>
         <p className="page-subtitle">Acompanhe desempenho, comissões e estrutura da sua organização.</p>
       </header>
 
@@ -261,7 +269,17 @@ export default function Rede() {
         <h2 className="page-title !mb-4 !text-[34px]">Estrutura da Rede</h2>
 
         {tree ? (
-          tree.directs?.length ? (
+          isAdmin ? (
+            roots.length ? (
+              <div className="space-y-3">
+                {roots.map((rootNode) => (
+                  <TreeNode key={rootNode.user.id} node={rootNode} />
+                ))}
+              </div>
+            ) : (
+              <div className="empty-devotion">Sem dados de rede.</div>
+            )
+          ) : tree.directs?.length ? (
             <TreeNode node={tree} />
           ) : (
             <div className="brand-card">

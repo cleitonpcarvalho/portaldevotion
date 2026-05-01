@@ -1,3 +1,5 @@
+import logging
+
 from rest_framework import permissions, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
@@ -7,6 +9,34 @@ from accounts.permissions import IsAdminRole, IsDistribuidoraOrAdmin
 
 from .models import Product
 from .serializers import ProductAdminSerializer, ProductCatalogSerializer, ProductDistribuidoraSerializer
+
+logger = logging.getLogger(__name__)
+
+
+def _first_serializer_error(errors):
+    for field, field_errors in errors.items():
+        if isinstance(field_errors, (list, tuple)) and field_errors:
+            return f"{field}: {field_errors[0]}"
+        if isinstance(field_errors, dict):
+            nested = _first_serializer_error(field_errors)
+            if nested:
+                return f"{field}: {nested}"
+        if field_errors:
+            return f"{field}: {field_errors}"
+    return "Dados inválidos."
+
+
+def _normalize_payload(request):
+    payload = request.data.copy()
+
+    points = payload.get("points")
+    if points in (None, "", "null"):
+        payload["points"] = payload.get("price_admin")
+
+    if "image" in payload and not request.FILES.get("image"):
+        payload.pop("image")
+
+    return payload
 
 
 class ProductListCreateView(APIView):
@@ -23,8 +53,18 @@ class ProductListCreateView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def post(self, request):
-        serializer = ProductAdminSerializer(data=request.data, context={"request": request})
-        serializer.is_valid(raise_exception=True)
+        payload = _normalize_payload(request)
+        serializer = ProductAdminSerializer(data=payload, context={"request": request})
+        if not serializer.is_valid():
+            logger.warning("Product create validation failed", extra={"errors": serializer.errors})
+            return Response(
+                {
+                    "detail": _first_serializer_error(serializer.errors),
+                    "errors": serializer.errors,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         serializer.save()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
@@ -55,8 +95,20 @@ class ProductDetailView(APIView):
         if not product:
             return Response({"detail": "Produto não encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
-        serializer = ProductAdminSerializer(product, data=request.data, partial=True, context={"request": request})
-        serializer.is_valid(raise_exception=True)
+        payload = _normalize_payload(request)
+        serializer = ProductAdminSerializer(product, data=payload, partial=True, context={"request": request})
+        if not serializer.is_valid():
+            logger.warning(
+                "Product update validation failed",
+                extra={"product_id": product_id, "errors": serializer.errors},
+            )
+            return Response(
+                {
+                    "detail": _first_serializer_error(serializer.errors),
+                    "errors": serializer.errors,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         serializer.save()
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -65,6 +117,5 @@ class ProductDetailView(APIView):
         if not product:
             return Response({"detail": "Produto não encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
-        product.is_active = False
-        product.save(update_fields=["is_active"])
+        product.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
