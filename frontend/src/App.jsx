@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
-  BarChart2,
   CircleDollarSign,
   Home,
   LogOut,
@@ -16,7 +15,6 @@ import { apiClient } from './lib/api'
 import logoUrl from './assets/logo-devotion.webp'
 import AdminConfiguracoes from './pages/AdminConfiguracoes'
 import AdminComissoes from './pages/AdminComissoes'
-import AdminDashboard from './pages/AdminDashboard'
 import AdminProdutos from './pages/AdminProdutos'
 import AdminUtilizadores from './pages/AdminUtilizadores'
 import Catalogo from './pages/Catalogo'
@@ -144,7 +142,7 @@ function AppContent() {
 
   const adminLinks = useMemo(
     () => [
-      { to: '/dashboard', label: 'Início', icon: Home },
+      { to: '/dashboard', label: 'Dashboard', icon: Home },
       { to: '/admin/produtos', label: 'Produtos Admin', icon: Package },
       { to: '/admin/produtos', label: 'Gestão de Produtos', icon: Package },
       { to: '/admin/comissoes', label: 'Comissões', icon: CircleDollarSign },
@@ -152,14 +150,13 @@ function AppContent() {
       { to: '/rede', label: 'Gestão de Rede', icon: Network },
       { to: '/admin/utilizadores', label: 'Utilizadores', icon: Users },
       { to: '/admin/configuracoes', label: 'Configurações', icon: Settings },
-      { to: '/admin/dashboard', label: 'Painel Admin', icon: BarChart2 },
     ],
     [],
   )
 
   const distribuidoraLinks = useMemo(
     () => [
-      { to: '/dashboard', label: 'Início', icon: Home },
+      { to: '/dashboard', label: 'Dashboard', icon: Home },
       { to: '/produtos', label: 'Produtos', icon: Package },
       { to: '/encomendas', label: 'Encomendas', icon: ShoppingBag },
       { to: '/rede', label: 'A Minha Rede', icon: Network },
@@ -283,7 +280,7 @@ function AppContent() {
               path="/admin/dashboard"
               element={
                 <ProtectedRoute allowedRoles={['admin']}>
-                  <AdminDashboard />
+                  <Navigate to="/dashboard" replace />
                 </ProtectedRoute>
               }
             />

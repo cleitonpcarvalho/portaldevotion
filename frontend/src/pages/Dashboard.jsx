@@ -27,6 +27,7 @@ export default function Dashboard() {
 
   const [profile, setProfile] = useState(null)
   const [stats, setStats] = useState(null)
+  const [adminStats, setAdminStats] = useState(null)
   const [form, setForm] = useState({
     email: '',
     phone: '',
@@ -49,7 +50,7 @@ export default function Dashboard() {
   const fileInputRef = useRef(null)
 
   useEffect(() => {
-    document.title = 'Portal Devotion | Início'
+    document.title = 'Portal Devotion | Dashboard'
 
     const fetchDashboard = async () => {
       setLoadError(false)
@@ -65,6 +66,17 @@ export default function Dashboard() {
         setProfile(profileData)
         setStats(statsData)
         setStoreProfile(profileData)
+
+        if (profileData?.role === 'admin') {
+          try {
+            const { data } = await apiClient.get('/admin/dashboard/')
+            setAdminStats(data)
+          } catch {
+            setAdminStats(null)
+          }
+        } else {
+          setAdminStats(null)
+        }
 
         setForm({
           email: profileData.user?.email || '',
@@ -82,22 +94,26 @@ export default function Dashboard() {
   }, [setStoreProfile])
 
   useEffect(() => {
-    const refreshStats = async () => {
+    const refreshDashboardData = async () => {
       try {
-        const { data } = await apiClient.get('/network/my-stats/')
-        setStats(data)
+        const { data: statsData } = await apiClient.get('/network/my-stats/')
+        setStats(statsData)
+        if ((profile?.role || user?.role) === 'admin') {
+          const { data: adminData } = await apiClient.get('/admin/dashboard/')
+          setAdminStats(adminData)
+        }
       } catch {
         // Manter último valor visível para não piscar o dashboard.
       }
     }
 
     const onWindowFocus = () => {
-      refreshStats()
+      refreshDashboardData()
     }
 
     window.addEventListener('focus', onWindowFocus)
     return () => window.removeEventListener('focus', onWindowFocus)
-  }, [])
+  }, [profile?.role, user?.role])
 
   useEffect(() => {
     return () => {
@@ -242,7 +258,10 @@ export default function Dashboard() {
   return (
     <main className="page-shell">
       <header className="page-header">
-        <h1 className="page-title">Bem-vinda, {username}</h1>
+        <h1 className="page-title">Dashboard</h1>
+        <p className="page-subtitle">
+          {isAdmin ? `Visão global da operação e da conta de ${username}.` : `Resumo da sua atividade e rede, ${username}.`}
+        </p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <span className={isAdmin ? 'badge badge-admin' : 'badge badge-rank'}>{roleLabel}</span>
           <span className="badge badge-rank">{rankLabel}</span>
@@ -252,6 +271,88 @@ export default function Dashboard() {
       {loadError ? <div className="error-devotion">Erro ao carregar dados. Tente novamente.</div> : null}
       {actionError ? <div className="error-devotion">{actionError}</div> : null}
       {success ? <p className="mb-5 text-sm text-emerald-300">{success}</p> : null}
+
+      {isAdmin ? (
+        <>
+          <section className="mb-6">
+            <h2 className="page-title !mb-4 !text-[34px]">Resumo Operacional</h2>
+            {adminStats ? (
+              <>
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  <article className="brand-card">
+                    <p className="stats-label">Total Distribuidoras</p>
+                    <p className="stats-number">{adminStats.total_distribuidoras}</p>
+                  </article>
+
+                  <article className="brand-card">
+                    <p className="stats-label">Ativas Este Mês</p>
+                    <p className="stats-number">{adminStats.active_this_month}</p>
+                  </article>
+
+                  <article className="brand-card">
+                    <p className="stats-label">Encomendas Este Mês</p>
+                    <p className="stats-number">{adminStats.total_orders_this_month}</p>
+                  </article>
+
+                  <article className="brand-card">
+                    <p className="stats-label">Receita Este Mês</p>
+                    <p className="stats-number">{formatEuro(adminStats.total_revenue_this_month)}</p>
+                  </article>
+
+                  <article className="brand-card">
+                    <p className="stats-label">Comissões Pagas</p>
+                    <p className="stats-number">{formatEuro(adminStats.total_commissions_this_month)}</p>
+                  </article>
+
+                  <article className="brand-card">
+                    <p className="stats-label">Encomendas Pendentes</p>
+                    <p className="stats-number">{adminStats.pending_orders}</p>
+                  </article>
+                </div>
+
+                <div className="brand-table-wrap mt-4">
+                  <table className="brand-table min-w-[720px]">
+                    <thead>
+                      <tr>
+                        <th>Nome de Utilizador</th>
+                        <th>Escalão</th>
+                        <th>Volume Pessoal</th>
+                        <th>Volume de Grupo</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {adminStats.top_distribuidoras?.length ? (
+                        adminStats.top_distribuidoras.map((item) => (
+                          <tr key={item.username}>
+                            <td className="font-semibold text-brand-light">{item.username}</td>
+                            <td>{item.rank || 'Sem escalão'}</td>
+                            <td>{formatEuro(item.personal_volume)}</td>
+                            <td>{formatEuro(item.group_volume)}</td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan={4}>
+                            <div className="empty-devotion">Ainda não existem distribuidoras para apresentar.</div>
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : (
+              <div className="empty-devotion">Sem dados operacionais disponíveis no momento.</div>
+            )}
+          </section>
+
+          <div className="my-8 section-divider" />
+        </>
+      ) : null}
+
+      <section className="mb-4">
+        <h2 className="page-title !mb-4 !text-[34px]">{isAdmin ? 'Minha Conta' : 'Resumo Pessoal'}</h2>
+      </section>
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <article className="brand-card">
