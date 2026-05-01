@@ -2,11 +2,12 @@ import logging
 import traceback
 
 from rest_framework import permissions, status
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import IsAdminRole, IsAdminUser, IsDistribuidoraOrAdmin
+from accounts.permissions import IsAdminRole, IsAdminUser as IsPortalAdmin, IsDistribuidoraOrAdmin
 
 from .models import Product
 from .serializers import ProductAdminSerializer, ProductCatalogSerializer, ProductDistribuidoraSerializer
@@ -100,7 +101,7 @@ class ProductDistribuidoraListView(APIView):
 
 
 class ProductDetailView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsAdminUser]
+    permission_classes = [permissions.IsAuthenticated, IsPortalAdmin]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_object(self, pk):
@@ -138,31 +139,26 @@ class ProductDetailView(APIView):
 
 
 class ProductDeleteView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsAdminUser]
+    permission_classes = [IsAuthenticated, IsPortalAdmin]
 
     def delete(self, request, pk):
-        logger.info(
-            "Delete attempt by user: %s, is_authenticated: %s",
-            getattr(request.user, "username", "unknown"),
-            getattr(request.user, "is_authenticated", False),
-        )
+        logger.info("Delete attempt by user: %s, is_authenticated: %s", request.user.username, request.user.is_authenticated)
         try:
             logger.info("User role: %s", request.user.userprofile.role)
         except Exception as exc:
             logger.error("Could not get user role: %s", exc)
 
+        logger.info("DELETE product %s by %s", pk, request.user.username)
         try:
             product = Product.objects.get(pk=pk)
 
             if product.image:
                 try:
-                    image_name = str(product.image)
-                    if not image_name.startswith("http"):
-                        from django.core.files.storage import default_storage
+                    from django.core.files.storage import default_storage
 
-                        default_storage.delete(image_name)
-                except Exception as img_error:
-                    logger.warning("Could not delete image: %s", img_error)
+                    default_storage.delete(str(product.image))
+                except Exception as img_err:
+                    logger.warning("Image delete failed: %s", img_err)
 
             product.delete()
             return Response(status=status.HTTP_204_NO_CONTENT)
@@ -170,8 +166,34 @@ class ProductDeleteView(APIView):
         except Product.DoesNotExist:
             return Response({"error": "Produto não encontrado"}, status=status.HTTP_404_NOT_FOUND)
         except Exception as exc:
-            logger.error("Product delete error: %s", str(exc))
-            logger.error(traceback.format_exc())
+            logger.error("Product delete error: %s\n%s", exc, traceback.format_exc())
+            return Response({"error": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class ProductDebugView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        try:
+            user = request.user
+            data = {
+                "username": user.username,
+                "is_authenticated": user.is_authenticated,
+                "is_superuser": user.is_superuser,
+                "is_staff": user.is_staff,
+            }
+            try:
+                data["role"] = user.userprofile.role
+                data["has_userprofile"] = True
+            except Exception as exc:
+                data["has_userprofile"] = False
+                data["userprofile_error"] = str(exc)
+                try:
+                    data["role"] = user.profile.role
+                except Exception:
+                    pass
+            return Response(data)
+        except Exception as exc:
             return Response({"error": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 

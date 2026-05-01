@@ -1,5 +1,9 @@
+import logging
+
 from rest_framework import permissions
 from rest_framework.permissions import BasePermission
+
+logger = logging.getLogger(__name__)
 
 
 class HasUserProfilePermission(permissions.BasePermission):
@@ -38,17 +42,28 @@ class IsAdminRole(HasUserProfilePermission):
 
 class IsAdminUser(BasePermission):
     def has_permission(self, request, view):
-        user = getattr(request, "user", None)
-        if not user or not user.is_authenticated:
+        if not request.user:
+            logger.warning("Permission denied: no user")
+            return False
+        if not request.user.is_authenticated:
+            logger.warning("Permission denied: not authenticated")
             return False
 
+        if request.user.is_superuser:
+            return True
+
         try:
-            return user.userprofile.role == "admin"
-        except Exception:
+            role = request.user.userprofile.role
+            logger.info("User %s has role: %s", request.user.username, role)
+            return role == "admin"
+        except Exception as exc:
+            logger.error("Permission check error for %s: %s", request.user.username, exc)
             try:
-                return user.profile.role == "admin"
+                role = request.user.profile.role
+                logger.info("Fallback profile role for %s: %s", request.user.username, role)
+                return role == "admin"
             except Exception:
-                return bool(user.is_superuser or user.is_staff)
+                return bool(request.user.is_staff)
 
 
 class IsDistribuidoraOrAdmin(HasUserProfilePermission):

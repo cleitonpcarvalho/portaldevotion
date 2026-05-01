@@ -125,7 +125,11 @@ class MyTreeView(APIView):
 @never_cache
 def my_stats(request):
     try:
-        profile = getattr(request.user, "userprofile", None) or getattr(request.user, "profile", None)
+        profile = request.user.userprofile
+    except Exception:
+        profile = getattr(request.user, "profile", None)
+
+    try:
         if not profile:
             return Response({"error": "Perfil de utilizador não encontrado."}, status=status.HTTP_404_NOT_FOUND)
 
