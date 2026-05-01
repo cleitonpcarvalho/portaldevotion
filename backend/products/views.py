@@ -7,7 +7,8 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import IsAdminRole, IsAdminUser as IsPortalAdmin, IsDistribuidoraOrAdmin
+from accounts.permissions import IsAdminRole, IsDistribuidoraOrAdmin
+from accounts.models import UserProfile
 
 from .models import Product
 from .serializers import ProductAdminSerializer, ProductCatalogSerializer, ProductDistribuidoraSerializer
@@ -39,6 +40,58 @@ def _normalize_payload(request):
         payload.pop("image")
 
     return payload
+
+
+def _resolve_profile_role(user):
+    if not user:
+        return None
+
+    try:
+        role = getattr(user.userprofile, "role", None)
+        if role:
+            return str(role).strip().lower()
+    except Exception:
+        pass
+
+    try:
+        role = getattr(user.profile, "role", None)
+        if role:
+            return str(role).strip().lower()
+    except Exception:
+        pass
+
+    role = (
+        UserProfile.objects.filter(user_id=user.id).values_list("role", flat=True).first()
+        if getattr(user, "id", None)
+        else None
+    )
+    if role:
+        return str(role).strip().lower()
+    return None
+
+
+def _is_portal_admin(request):
+    user = getattr(request, "user", None)
+    if not user or not user.is_authenticated:
+        return False
+
+    if user.is_superuser or user.is_staff:
+        return True
+
+    role = _resolve_profile_role(user)
+    if role == "admin":
+        return True
+
+    token = getattr(request, "auth", None)
+    if token is not None and hasattr(token, "get"):
+        try:
+            token_role = str(token.get("role", "")).strip().lower()
+            if token_role == "admin":
+                return True
+        except Exception:
+            pass
+
+    return False
 
 
 class ProductListCreateView(APIView):
@@ -101,13 +154,16 @@ class ProductDistribuidoraListView(APIView):
 
 
 class ProductDetailView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsPortalAdmin]
+    permission_classes = [permissions.IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_object(self, pk):
         return Product.objects.filter(pk=pk).first()
 
     def get(self, request, pk):
+        if not _is_portal_admin(request):
+            return Response({"error": "Sem permissão de admin para aceder ao produto."}, status=status.HTTP_403_FORBIDDEN)
+
         product = self.get_object(pk)
         if not product:
             return Response({"detail": "Produto não encontrado."}, status=status.HTTP_404_NOT_FOUND)
@@ -116,6 +172,9 @@ class ProductDetailView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     def put(self, request, pk):
+        if not _is_portal_admin(request):
+            return Response({"error": "Sem permissão de admin para atualizar produtos."}, status=status.HTTP_403_FORBIDDEN)
+
         product = self.get_object(pk)
         if not product:
             return Response({"detail": "Produto não encontrado."}, status=status.HTTP_404_NOT_FOUND)
@@ -139,7 +198,7 @@ class ProductDetailView(APIView):
 
 
 class ProductDeleteView(APIView):
-    permission_classes = [IsAuthenticated, IsPortalAdmin]
+    permission_classes = [IsAuthenticated]
 
     def delete(self, request, pk):
         logger.info("Delete attempt by user: %s, is_authenticated: %s", request.user.username, request.user.is_authenticated)
@@ -147,6 +206,17 @@ class ProductDeleteView(APIView):
             logger.info("User role: %s", request.user.userprofile.role)
         except Exception as exc:
             logger.error("Could not get user role: %s", exc)
+
+        resolved_role = _resolve_profile_role(request.user)
+        logger.info(
+            "Resolved role for delete: %s | is_superuser=%s | is_staff=%s",
+            resolved_role,
+            request.user.is_superuser,
+            request.user.is_staff,
+        )
+
+        if not _is_portal_admin(request):
+            return Response({"error": "Sem permissão de admin para eliminar produtos."}, status=status.HTTP_403_FORBIDDEN)
 
         logger.info("DELETE product %s by %s", pk, request.user.username)
         try:
