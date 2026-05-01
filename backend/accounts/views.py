@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -54,7 +55,7 @@ class MeView(APIView):
 
     def get(self, request):
         profile = request.user.profile
-        serializer = UserProfileSerializer(profile)
+        serializer = UserProfileSerializer(profile, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
@@ -69,7 +70,7 @@ class RegisterView(APIView):
         return Response(
             {
                 "message": "Conta criada com sucesso",
-                "user": build_user_payload(profile),
+                "user": build_user_payload(profile, request=request),
             },
             status=status.HTTP_201_CREATED,
         )
@@ -77,6 +78,7 @@ class RegisterView(APIView):
 
 class ProfileUpdateView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def put(self, request):
         user = request.user
@@ -86,6 +88,7 @@ class ProfileUpdateView(APIView):
         email = request.data.get("email")
         phone = request.data.get("phone")
         country = request.data.get("country")
+        avatar = request.data.get("avatar")
 
         if email is not None:
             email = str(email).strip()
@@ -109,8 +112,12 @@ class ProfileUpdateView(APIView):
             profile.country = str(country).strip()
             profile_fields_to_update.append("country")
 
+        if avatar is not None and avatar != "":
+            profile.avatar = avatar
+            profile_fields_to_update.append("avatar")
+
         if profile_fields_to_update:
             profile.save(update_fields=profile_fields_to_update)
 
-        serializer = UserProfileSerializer(profile)
+        serializer = UserProfileSerializer(profile, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)

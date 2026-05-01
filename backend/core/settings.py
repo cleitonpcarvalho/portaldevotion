@@ -61,6 +61,8 @@ BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8002").rstrip("/")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
 SUPABASE_SERVICE_KEY = os.getenv("SUPABASE_SERVICE_KEY", "").strip()
 SUPABASE_STORAGE_BUCKET = os.getenv("SUPABASE_STORAGE_BUCKET", "products").strip() or "products"
+SUPABASE_PRODUCTS_BUCKET = os.getenv("SUPABASE_PRODUCTS_BUCKET", "products").strip() or "products"
+SUPABASE_AVATARS_BUCKET = os.getenv("SUPABASE_AVATARS_BUCKET", "avatars").strip() or "avatars"
 
 INSTALLED_APPS = [
     "django.contrib.admin",

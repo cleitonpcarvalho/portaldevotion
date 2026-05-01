@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import UserProfile
+from accounts.serializers import get_avatar_url
 from accounts.permissions import IsAdminRole
 from commissions.models import CommissionEntry
 from orders.models import Order
@@ -28,19 +29,20 @@ def _get_config_int(key: str, default: int) -> int:
         return default
 
 
-def _user_summary(profile: UserProfile):
+def _user_summary(profile: UserProfile, request=None):
     return {
         "id": profile.id,
         "username": profile.user.username,
         "rank": profile.rank.name if profile.rank else None,
         "is_active_this_month": profile.is_active_this_month,
         "personal_volume_this_month": profile.personal_volume_this_month,
+        "avatar_url": get_avatar_url(profile, request=request),
     }
 
 
-def _build_tree_node(profile: UserProfile, max_depth: int, current_depth: int = 0):
+def _build_tree_node(profile: UserProfile, max_depth: int, current_depth: int = 0, request=None):
     if current_depth >= max_depth:
-        return {"user": _user_summary(profile), "directs": []}
+        return {"user": _user_summary(profile, request=request), "directs": []}
 
     directs = (
         profile.directs.select_related("user", "rank")
@@ -49,9 +51,9 @@ def _build_tree_node(profile: UserProfile, max_depth: int, current_depth: int = 
     )
 
     return {
-        "user": _user_summary(profile),
+        "user": _user_summary(profile, request=request),
         "directs": [
-            _build_tree_node(direct_profile, max_depth=max_depth, current_depth=current_depth + 1)
+            _build_tree_node(direct_profile, max_depth=max_depth, current_depth=current_depth + 1, request=request)
             for direct_profile in directs
         ],
     }
@@ -72,7 +74,7 @@ class MyTreeView(APIView):
     def get(self, request):
         profile = request.user.profile
         max_depth = _get_config_int("max_network_depth", 5)
-        tree = _build_tree_node(profile, max_depth=max_depth)
+        tree = _build_tree_node(profile, max_depth=max_depth, request=request)
         return Response(tree, status=status.HTTP_200_OK)
 
 
@@ -191,6 +193,7 @@ class AdminUsersListView(APIView):
                 "is_active_this_month": profile.is_active_this_month,
                 "personal_volume": profile.personal_volume_this_month,
                 "group_volume": profile.group_volume_this_month,
+                "avatar_url": get_avatar_url(profile, request=request),
                 "created_at": profile.created_at,
             }
             for profile in profiles
@@ -236,6 +239,7 @@ class AdminUserDetailView(APIView):
             "qualified_directs_this_month": profile.qualified_directs_this_month,
             "phone": profile.phone,
             "country": profile.country,
+            "avatar_url": get_avatar_url(profile, request=request),
             "created_at": profile.created_at,
         }
         return Response(data, status=status.HTTP_200_OK)

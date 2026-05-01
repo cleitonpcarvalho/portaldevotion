@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.conf import settings
 from django.db import transaction
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
@@ -8,7 +9,37 @@ from .models import UserProfile
 User = get_user_model()
 
 
-def build_user_payload(profile: UserProfile) -> dict:
+def _build_absolute_file_url(file_field, request=None) -> str | None:
+    if not file_field:
+        return None
+
+    try:
+        raw_url = file_field.url
+    except Exception:
+        return None
+
+    if not raw_url:
+        return None
+
+    if raw_url.startswith("http://") or raw_url.startswith("https://"):
+        return raw_url
+
+    normalized_path = raw_url if raw_url.startswith("/") else f"/{raw_url}"
+    if request:
+        return request.build_absolute_uri(normalized_path)
+
+    backend_url = getattr(settings, "BACKEND_URL", "").rstrip("/")
+    if backend_url:
+        return f"{backend_url}{normalized_path}"
+
+    return normalized_path
+
+
+def get_avatar_url(profile: UserProfile, request=None) -> str | None:
+    return _build_absolute_file_url(profile.avatar, request=request)
+
+
+def build_user_payload(profile: UserProfile, request=None) -> dict:
     rank_name = profile.rank.name if profile.rank else None
     return {
         "id": profile.user_id,
@@ -17,6 +48,7 @@ def build_user_payload(profile: UserProfile) -> dict:
         "role": profile.role,
         "rank": rank_name,
         "referral_code": profile.referral_code,
+        "avatar_url": get_avatar_url(profile, request=request),
     }
 
 
@@ -31,7 +63,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     def validate(self, attrs):
         data = super().validate(attrs)
-        data["user"] = build_user_payload(self.user.profile)
+        data["user"] = build_user_payload(self.user.profile, request=self.context.get("request"))
         return data
 
 
@@ -45,6 +77,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
     user = UserCoreSerializer(read_only=True)
     rank = serializers.SerializerMethodField()
     sponsor = serializers.SerializerMethodField()
+    avatar_url = serializers.SerializerMethodField()
 
     class Meta:
         model = UserProfile
@@ -62,6 +95,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "qualified_directs_this_month",
             "phone",
             "country",
+            "avatar_url",
             "created_at",
         )
 
@@ -78,6 +112,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "username": obj.sponsor.user.username,
             "referral_code": obj.sponsor.referral_code,
         }
+
+    def get_avatar_url(self, obj: UserProfile):
+        return get_avatar_url(obj, request=self.context.get("request"))
 
 
 class RegisterSerializer(serializers.Serializer):

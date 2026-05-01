@@ -1,10 +1,24 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { apiClient } from '../lib/api'
 import { useSessionStore } from '../stores/useSessionStore'
 
 function formatEuro(value) {
   const number = Number(value || 0)
   return `€${number.toFixed(2)}`
+}
+
+function getInitials(name) {
+  const cleaned = String(name || '').trim()
+  if (!cleaned) {
+    return '??'
+  }
+
+  const parts = cleaned.split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+  }
+
+  return cleaned.slice(0, 2).toUpperCase()
 }
 
 export default function Dashboard() {
@@ -20,12 +34,19 @@ export default function Dashboard() {
   })
 
   const [isEditingProfile, setIsEditingProfile] = useState(false)
+  const [selectedAvatarFile, setSelectedAvatarFile] = useState(null)
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState('')
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false)
+
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState(0)
   const [loadError, setLoadError] = useState(false)
   const [actionError, setActionError] = useState('')
   const [success, setSuccess] = useState('')
   const [copied, setCopied] = useState(false)
+
+  const fileInputRef = useRef(null)
 
   useEffect(() => {
     document.title = 'Portal Devotion | Início'
@@ -60,6 +81,14 @@ export default function Dashboard() {
     fetchDashboard()
   }, [setStoreProfile])
 
+  useEffect(() => {
+    return () => {
+      if (avatarPreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(avatarPreviewUrl)
+      }
+    }
+  }, [avatarPreviewUrl])
+
   const username = user?.username || profile?.user?.username || 'Distribuidora'
   const isAdmin = (profile?.role || user?.role) === 'admin'
 
@@ -72,6 +101,12 @@ export default function Dashboard() {
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
     return `${origin}/registar?ref=${code}`
   }, [profile?.referral_code])
+
+  const avatarSrc = avatarPreviewUrl || profile?.avatar_url || ''
+
+  useEffect(() => {
+    setAvatarLoadFailed(false)
+  }, [avatarSrc])
 
   const handleCopyLink = async () => {
     if (!referralUrl) {
@@ -87,10 +122,23 @@ export default function Dashboard() {
     }
   }
 
+  const resetAvatarSelection = () => {
+    if (avatarPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(avatarPreviewUrl)
+    }
+    setAvatarPreviewUrl('')
+    setSelectedAvatarFile(null)
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
+  }
+
   const handleCancelEdit = () => {
     setIsEditingProfile(false)
     setActionError('')
     setSuccess('')
+    setUploadProgress(0)
+    resetAvatarSelection()
     setForm({
       email: profile?.user?.email || '',
       phone: profile?.phone || '',
@@ -98,26 +146,68 @@ export default function Dashboard() {
     })
   }
 
+  const handleAvatarButtonClick = () => {
+    fileInputRef.current?.click()
+  }
+
+  const handleAvatarChange = (event) => {
+    const file = event.target.files?.[0]
+    if (!file) {
+      return
+    }
+
+    resetAvatarSelection()
+    const previewUrl = URL.createObjectURL(file)
+    setSelectedAvatarFile(file)
+    setAvatarPreviewUrl(previewUrl)
+    setIsEditingProfile(true)
+    setActionError('')
+    setSuccess('')
+  }
+
   const handleSaveProfile = async (event) => {
     event.preventDefault()
     setSaving(true)
+    setUploadProgress(0)
     setActionError('')
     setSuccess('')
 
+    const payload = new FormData()
+    payload.append('email', form.email)
+    payload.append('phone', form.phone)
+    payload.append('country', form.country)
+    if (selectedAvatarFile) {
+      payload.append('avatar', selectedAvatarFile)
+    }
+
     try {
-      const { data } = await apiClient.put('/auth/profile/', {
-        email: form.email,
-        phone: form.phone,
-        country: form.country,
+      const { data } = await apiClient.put('/auth/profile/', payload, {
+        onUploadProgress: (progressEvent) => {
+          if (progressEvent.total) {
+            const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total)
+            setUploadProgress(percent)
+          }
+        },
       })
 
       setProfile(data)
       setStoreProfile(data)
+      setForm({
+        email: data.user?.email || '',
+        phone: data.phone || '',
+        country: data.country || '',
+      })
       setIsEditingProfile(false)
       setSuccess('Dados actualizados com sucesso')
+      setUploadProgress(0)
+      resetAvatarSelection()
     } catch (requestError) {
-      const detail = requestError.response?.data?.detail || 'Não foi possível atualizar os dados.'
-      setActionError(detail)
+      if (selectedAvatarFile) {
+        setActionError('Erro ao actualizar foto')
+      } else {
+        const detail = requestError.response?.data?.detail || 'Não foi possível atualizar os dados.'
+        setActionError(detail)
+      }
     } finally {
       setSaving(false)
     }
@@ -192,8 +282,24 @@ export default function Dashboard() {
       <div className="my-8 section-divider" />
 
       <section className="brand-card">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="page-title !text-[34px]">Os Meus Dados</h2>
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="avatar-frame avatar-frame-80">
+              {avatarSrc && !avatarLoadFailed ? (
+                <img src={avatarSrc} alt={`Avatar de ${username}`} className="avatar-photo" onError={() => setAvatarLoadFailed(true)} />
+              ) : (
+                <span>{getInitials(username)}</span>
+              )}
+            </div>
+            <div>
+              <h2 className="page-title !text-[34px]">Os Meus Dados</h2>
+              <button type="button" className="btn btn-secondary mt-3" onClick={handleAvatarButtonClick}>
+                Alterar Foto
+              </button>
+              <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
+            </div>
+          </div>
+
           {!isEditingProfile ? (
             <button type="button" className="btn btn-secondary" onClick={() => setIsEditingProfile(true)}>
               Editar Dados
@@ -260,7 +366,7 @@ export default function Dashboard() {
 
             <div className="md:col-span-2 flex flex-wrap gap-3">
               <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? 'A guardar...' : 'Guardar'}
+                {saving ? `A guardar...${uploadProgress ? ` ${uploadProgress}%` : ''}` : 'Guardar'}
               </button>
               <button type="button" className="btn btn-secondary" onClick={handleCancelEdit} disabled={saving}>
                 Cancelar

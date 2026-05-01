@@ -41,12 +41,32 @@ function rankColorClass(rankName) {
   return 'badge-rank'
 }
 
+function getInitials(name) {
+  const cleaned = String(name || '').trim()
+  if (!cleaned) {
+    return '??'
+  }
+
+  const parts = cleaned.split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+  }
+
+  return cleaned.slice(0, 2).toUpperCase()
+}
+
 function TreeNode({ node, depth = 0 }) {
   const hasDirects = Boolean(node.directs?.length)
   const [expanded, setExpanded] = useState(depth < 1)
+  const [avatarFailed, setAvatarFailed] = useState(false)
 
-  const initials = (node.user.username || '?').slice(0, 2).toUpperCase()
+  const initials = getInitials(node.user.username)
   const isActive = Boolean(node.user.is_active_this_month)
+  const avatarUrl = node.user.avatar_url || ''
+
+  useEffect(() => {
+    setAvatarFailed(false)
+  }, [avatarUrl])
 
   return (
     <div className="relative pl-8">
@@ -66,7 +86,18 @@ function TreeNode({ node, depth = 0 }) {
         >
           <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr_auto] lg:items-center">
             <div className="flex items-center gap-3">
-              <div className="avatar-circle">{initials}</div>
+              <div className="avatar-frame avatar-frame-48">
+                {avatarUrl && !avatarFailed ? (
+                  <img
+                    src={avatarUrl}
+                    alt={`Avatar de ${node.user.username}`}
+                    className="avatar-photo"
+                    onError={() => setAvatarFailed(true)}
+                  />
+                ) : (
+                  <span>{initials}</span>
+                )}
+              </div>
               <div>
                 <p className="text-sm font-semibold text-brand-light">{node.user.username}</p>
                 <span className={`badge mt-1 ${rankColorClass(node.user.rank)}`}>{node.user.rank || 'Sem escalão'}</span>

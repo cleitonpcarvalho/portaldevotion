@@ -21,8 +21,7 @@ class Command(BaseCommand):
                 [bucket_name, bucket_name],
             )
 
-    def handle(self, *args, **options):
-        bucket_name = getattr(settings, "SUPABASE_STORAGE_BUCKET", "products")
+    def _ensure_public_bucket(self, bucket_name: str):
         if not getattr(settings, "SUPABASE_CONFIGURED", False) or supabase_client is None:
             self.stdout.write(
                 self.style.WARNING(
@@ -59,3 +58,14 @@ class Command(BaseCommand):
             except Exception as sql_exc:
                 raise CommandError(f"Falha ao configurar Supabase Storage: {sql_exc}") from sql_exc
             self.stdout.write(self.style.SUCCESS(f"Bucket '{bucket_name}' configurado como público (fallback SQL)."))
+
+    def handle(self, *args, **options):
+        buckets = [
+            getattr(settings, "SUPABASE_PRODUCTS_BUCKET", "products"),
+            getattr(settings, "SUPABASE_AVATARS_BUCKET", "avatars"),
+        ]
+
+        # Remove duplicados mantendo ordem.
+        unique_buckets = list(dict.fromkeys(bucket for bucket in buckets if bucket))
+        for bucket_name in unique_buckets:
+            self._ensure_public_bucket(bucket_name)

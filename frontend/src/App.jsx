@@ -62,11 +62,13 @@ function AppContent() {
   const accessToken = useSessionStore((state) => state.accessToken)
   const refreshToken = useSessionStore((state) => state.refreshToken)
   const user = useSessionStore((state) => state.user)
+  const profile = useSessionStore((state) => state.profile)
   const hasHydrated = useSessionStore((state) => state.hasHydrated)
   const setHydrated = useSessionStore((state) => state.setHydrated)
   const setSession = useSessionStore((state) => state.setSession)
   const clearSession = useSessionStore((state) => state.clearSession)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false)
 
   useEffect(() => {
     try {
@@ -115,6 +117,11 @@ function AppContent() {
   useEffect(() => {
     setSidebarOpen(false)
   }, [location.pathname])
+
+  const avatarUrl = user?.avatar_url || profile?.avatar_url || ''
+  useEffect(() => {
+    setAvatarLoadFailed(false)
+  }, [avatarUrl])
 
   const isAuthenticated = Boolean(accessToken)
   const isAdmin = user?.role === 'admin'
@@ -197,7 +204,18 @@ function AppContent() {
 
             <div className="sidebar-bottom">
               <div className="flex items-center gap-3">
-                <div className="avatar-circle">{getInitials(username)}</div>
+                <div className="avatar-frame avatar-frame-40">
+                  {avatarUrl && !avatarLoadFailed ? (
+                    <img
+                      src={avatarUrl}
+                      alt={`Avatar de ${username}`}
+                      className="avatar-photo"
+                      onError={() => setAvatarLoadFailed(true)}
+                    />
+                  ) : (
+                    <span>{getInitials(username)}</span>
+                  )}
+                </div>
                 <div>
                   <p className="text-sm font-medium text-brand-light">{username}</p>
                   <span className={isAdmin ? 'badge badge-admin' : 'badge badge-rank'}>{roleLabel}</span>

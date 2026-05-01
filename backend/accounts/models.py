@@ -25,6 +25,7 @@ class UserProfile(models.Model):
     qualified_directs_this_month = models.IntegerField(default=0)
     phone = models.CharField(max_length=50, blank=True)
     country = models.CharField(max_length=100, blank=True)
+    avatar = models.ImageField(upload_to="avatars/", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -18,6 +18,38 @@ function formatDate(value) {
   }).format(new Date(value))
 }
 
+function getInitials(name) {
+  const cleaned = String(name || '').trim()
+  if (!cleaned) {
+    return '??'
+  }
+
+  const parts = cleaned.split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+  }
+
+  return cleaned.slice(0, 2).toUpperCase()
+}
+
+function AvatarCell({ name, avatarUrl }) {
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    setFailed(false)
+  }, [avatarUrl])
+
+  return (
+    <div className="avatar-frame avatar-frame-40">
+      {avatarUrl && !failed ? (
+        <img src={avatarUrl} alt={`Avatar de ${name}`} className="avatar-photo" onError={() => setFailed(true)} />
+      ) : (
+        <span>{getInitials(name)}</span>
+      )}
+    </div>
+  )
+}
+
 export default function AdminUtilizadores() {
   const [users, setUsers] = useState([])
   const [ranks, setRanks] = useState([])
@@ -133,9 +165,10 @@ export default function AdminUtilizadores() {
       {success ? <p className="mb-5 text-sm text-emerald-300">{success}</p> : null}
 
       <section className="brand-table-wrap">
-        <table className="brand-table min-w-[980px]">
+        <table className="brand-table min-w-[1040px]">
           <thead>
             <tr>
+              <th>Avatar</th>
               <th>Nome</th>
               <th>Email</th>
               <th>Escalão</th>
@@ -156,6 +189,9 @@ export default function AdminUtilizadores() {
                     onClick={() => handleSelectUser(profile.id)}
                     style={{ cursor: 'pointer' }}
                   >
+                    <td>
+                      <AvatarCell name={profile.username} avatarUrl={profile.avatar_url} />
+                    </td>
                     <td className="font-semibold text-brand-light">{profile.username}</td>
                     <td>{profile.email || 'Sem email'}</td>
                     <td>{profile.rank || 'Sem escalão'}</td>
@@ -172,7 +208,7 @@ export default function AdminUtilizadores() {
               })
             ) : (
               <tr>
-                <td colSpan={7}>
+                <td colSpan={8}>
                   <div className="empty-devotion">Não existem utilizadores para apresentar.</div>
                 </td>
               </tr>
@@ -196,15 +232,15 @@ export default function AdminUtilizadores() {
 
           {!detailLoading && selectedUser ? (
             <div className="space-y-4 text-sm">
+              <div className="flex items-center gap-3">
+                <AvatarCell name={selectedUser.username} avatarUrl={selectedUser.avatar_url} />
+                <div>
+                  <p className="font-semibold text-brand-light">{selectedUser.username}</p>
+                  <p className="text-xs text-brand-light/70">{selectedUser.email || 'Sem email'}</p>
+                </div>
+              </div>
+
               <div className="grid gap-3">
-                <div>
-                  <p className="brand-label">Nome</p>
-                  <p>{selectedUser.username}</p>
-                </div>
-                <div>
-                  <p className="brand-label">Email</p>
-                  <p>{selectedUser.email || 'Sem email'}</p>
-                </div>
                 <div>
                   <p className="brand-label">Código de referência</p>
                   <p>{selectedUser.referral_code}</p>
